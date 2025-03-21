@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?><record_update table="m2m_sp_theme_css_include">
+    <m2m_sp_theme_css_include action="INSERT_OR_UPDATE">
+        <order>1000</order>
+        <sp_css_include display_value="tcbWalkupVariables">357a0a6b87e91950c8e455b73cbb35b5</sp_css_include>
+        <sp_theme display_value="Walk-up Theme">9a9abc25231203004f93121727bf654c</sp_theme>
+        <sys_class_name>m2m_sp_theme_css_include</sys_class_name>
+        <sys_created_by>tuadmin_ws</sys_created_by>
+        <sys_created_on>2022-09-05 14:34:01</sys_created_on>
+        <sys_customer_update>false</sys_customer_update>
+        <sys_id>48bc433087f19110c8e455b73cbb3563</sys_id>
+        <sys_mod_count>0</sys_mod_count>
+        <sys_name>tcbWalkupVariables.Walk-up Theme</sys_name>
+        <sys_package display_value="TechCenter Blueprint" source="x_mukl_tcb">0bb02868879dd110c8e455b73cbb35c0</sys_package>
+        <sys_policy/>
+        <sys_replace_on_upgrade>false</sys_replace_on_upgrade>
+        <sys_scope display_value="TechCenter Blueprint">0bb02868879dd110c8e455b73cbb35c0</sys_scope>
+        <sys_update_name>m2m_sp_theme_css_include_48bc433087f19110c8e455b73cbb3563</sys_update_name>
+        <sys_updated_by>tuadmin_ws</sys_updated_by>
+        <sys_updated_on>2022-09-05 14:34:01</sys_updated_on>
+    </m2m_sp_theme_css_include>
+</record_update>

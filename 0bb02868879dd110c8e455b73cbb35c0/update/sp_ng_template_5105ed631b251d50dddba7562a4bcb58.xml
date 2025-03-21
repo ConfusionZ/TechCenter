@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="UTF-8"?><record_update table="sp_ng_template">
+    <sp_ng_template action="INSERT_OR_UPDATE">
+        <id>tcbs[duplicateUserModal]</id>
+        <sp_widget display_value="TCBS Walk-up Check-In">8624292f1be11d50dddba7562a4bcbc6</sp_widget>
+        <sys_class_name>sp_ng_template</sys_class_name>
+        <sys_created_by>huw.nolan</sys_created_by>
+        <sys_created_on>2022-09-01 09:48:30</sys_created_on>
+        <sys_customer_update>false</sys_customer_update>
+        <sys_id>5105ed631b251d50dddba7562a4bcb58</sys_id>
+        <sys_mod_count>1</sys_mod_count>
+        <sys_name>tcbs[duplicateUserModal]</sys_name>
+        <sys_package display_value="TechCenter Blueprint" source="x_mukl_tcb">0bb02868879dd110c8e455b73cbb35c0</sys_package>
+        <sys_policy/>
+        <sys_replace_on_upgrade>false</sys_replace_on_upgrade>
+        <sys_scope display_value="TechCenter Blueprint">0bb02868879dd110c8e455b73cbb35c0</sys_scope>
+        <sys_update_name>sp_ng_template_5105ed631b251d50dddba7562a4bcb58</sys_update_name>
+        <sys_updated_by>huw.nolan</sys_updated_by>
+        <sys_updated_on>2022-10-26 15:00:36</sys_updated_on>
+        <template><![CDATA[<div id="confirmation-modal">
+  <div class="content">
+    <div class="modal-icon checkin-icon">
+    </div>
+    <h1 class="h4 description">
+      <b>{{data.msgs.duplicateRecordMsgOne}}</b>
+    </h1>
+    <h2 class="h4 description">
+      {{data.msgs.duplicateRecordMsgTwo}}
+    </h2>
+    <div class="modal-footer">
+      <button type="button" ng-click="c.closeModal()" class="btn btn-default btn-lg">
+        {{data.msgs.returnToScreen}}
+      </button>
+    </div>
+  </div>
+</div>]]></template>
+    </sp_ng_template>
+</record_update>

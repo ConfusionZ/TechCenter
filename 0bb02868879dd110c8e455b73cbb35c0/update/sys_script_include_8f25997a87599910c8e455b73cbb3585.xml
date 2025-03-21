@@ -1,0 +1,564 @@
+<?xml version="1.0" encoding="UTF-8"?><record_update table="sys_script_include">
+    <sys_script_include action="INSERT_OR_UPDATE">
+        <access>public</access>
+        <active>true</active>
+        <api_name>x_mukl_tcb.BadgeReader</api_name>
+        <caller_access/>
+        <client_callable>false</client_callable>
+        <description>Support code for the Computacenter Badge Reader REST API listnener.</description>
+        <name>BadgeReader</name>
+        <script><![CDATA[var BadgeReader = function BadgeReader() {
+	this.domained_instance = false;
+	this.badge_field = gs.getProperty('x_mukl_tcb.badge_number.field','u_badge_number');
+};
+
+// 
+
+/* 
+ * Static wrapper function to call any method and trap and report any thrown exception
+ * 
+ * @param  {string} - method_name
+ * @param  {RESTAPIRequest}  - request
+ * @param  {RESTAPIResponse} - response
+ * @return {object} The result object
+ */
+BadgeReader.process = function process( method_name, request, response ) {
+	var br = new BadgeReader();
+	var result;
+	try { 
+		result = br[method_name]( request );
+	} catch (e) {
+		response.setError(
+			new sn_ws_err.BadRequestError('Malformed request: ' + (typeof e == 'string' ? e : 'Unexpected error'))
+		);
+	}
+	return result;
+};
+
+BadgeReader.prototype = {
+	
+	// Table names
+	TN_LOCATION_QUEUE    : 'wu_location_queue',
+	TN_WALKUP_REASON     : 'wu_reason',
+	TN_M2M_QUEUE_REASON  : 'wu_m2m_location_queue_reason',
+	
+	TN_WALKUP_INTERACTION : sn_walkup.WalkUpConstants.WU_IXN_CTX_TABLE,
+	
+	TN_ATTACHMENT  : 'sys_attachment',
+	TN_COMPANY     : 'core_company',
+	TN_DOMAIN      : 'domain',
+	TN_INTERACTION : 'interaction',
+	TN_USER        : 'sys_user',
+	
+	type: 'BadgeReader'
+};
+
+//------------------------------------------------
+// Helper Methods
+//------------------------------------------------
+
+BadgeReader.prototype.isDomained = function isDomained() {
+	return !!this.domained_instance;
+};
+
+BadgeReader.prototype.getDomainId = function getDomainId(domain_name) {
+	
+	var domain_id = 'global';
+	
+	// Return default value for a non-domained instance
+	if ( !this.isDomained() ) { return domain_id; }
+	
+	if ( !domain_name ) { return domain_id; }
+	
+	var dr = new GlideRecordSecure(this.TN_DOMAIN);
+	dr.get('name', domain_name);
+	
+	if ( !dr.isValidRecord() ) { return domain_id; }
+	
+	return domain_id;
+};
+
+/* 
+ * Return a Location Queue record or throw an error
+ * 
+ * @param  {string} - domain_name
+ * @return {string} The encoded query (which may be blank)
+ * @throws {string} Error object
+ */
+BadgeReader.prototype.getDomainQuery = function getDomainQuery(domain_name) {
+	
+	var query = '';
+	
+	// Return no query for a non-domained instance
+	if ( !this.isDomained() ) { return query; }
+	
+	// Abort if no domain name was supplied
+	if ( !domain_name ) { throw 'Missing domain name'; }
+	
+	// Select the domain by name
+	var dr = new GlideRecordSecure(this.TN_DOMAIN);
+	dr.get('name', domain_name);
+	
+	// Abort if we cannot find the domain
+	if ( !dr.isValidRecord() ) { 
+		throw 'Invalid domain name "' + domain_name + '"';
+	}
+	
+	// Return the domain query
+	return 'sys_domain=' + dr.sys_id;
+};
+
+/* 
+ * Return a User record or throw an error
+ * 
+ * @param  {string} - user_name
+ * @param  {string} - domain_name
+ * @return {GlideRecord} (or undefined)
+ * @throws {string} Error object
+ */
+BadgeReader.prototype.getUserByName = function getUserByName( user_name, domain_name ) {
+	
+	if ( !user_name ) { throw 'Missing user id'; }
+	
+	var usr = new GlideRecordSecure(this.TN_USER);
+	usr.addEncodedQuery(this.getDomainQuery(domain_name));
+	usr.addQuery('user_name', user_name);
+	usr.query();
+	
+	// Return the user record, if found (else we return undefined)
+	if ( usr.next() ) { return usr; }
+	
+};
+
+/* 
+ * Return a Location Queue record or throw an error
+ * 
+ * @param  {string}  - queue_name
+ * @param  {string}  - queue_name
+ * @return {GlideRecord} (or undefined)
+ * @throws {string} Error object
+ */
+BadgeReader.prototype.getQueueByName = function getQueueByName( queue_name, domain_name ) {
+	
+	if ( !queue_name ) { throw 'Missing queue id'; }
+	
+	var qr = new GlideRecordSecure(this.TN_LOCATION_QUEUE);
+	qr.addEncodedQuery(this.getDomainQuery(domain_name));
+	qr.addQuery('name', queue_name);
+	qr.query();
+	
+	// Return the Location queue record, if found (else we return undefined)
+	if ( qr.next() ) { return qr; }
+	
+};
+
+//------------------------------------------------
+// REST Methods
+//------------------------------------------------
+
+/* 
+ * DeleteQueue
+ *  POST  /deletequeue  /api/sn_walkup/cctcbadge/deletequeue
+ * 
+ * @param  {RESTAPIRequest}  - request
+ * @return {object} The result object
+ * @throws {string} Error message
+ */
+BadgeReader.prototype.deleteQueue = function deleteQueue( request ) {
+	
+	var params = request.body.data;
+	
+	var domain_name = params.ServiceNowDomain + ''; 
+	var queue_name  = params.QueueID + ''; 
+	var user_name   = params.UserID + ''; 
+	
+	// Validate and lookup the parameters
+	var usr = this.getUserByName( user_name, domain_name );
+	
+	if ( !usr || !usr.isValidRecord() ) { 
+		throw 'Invalid User ID "' + user_name + '"'; 
+	}
+	
+	var qr = this.getQueueByName( queue_name, domain_name );
+	
+	if ( !qr || !qr.isValidRecord() ) { 
+		throw 'Invalid Queue ID "' + queue_name + '"'; 
+	}
+	
+	// Check if an open walkup Interaction exists for the user
+	var cx = new GlideRecord(this.TN_WALKUP_INTERACTION);
+	cx.addQuery('wc_location_queue', qr.sys_id);
+	cx.addQuery('i_opened_for', usr.sys_id);
+	cx.addQuery('i_type', 'walkup');
+	cx.addQuery('i_state','IN','new,work_in_progress');
+	cx.addQuery('wc_is_appointment', false);
+	cx.query();
+	
+	// Nothing to do if we can't find the user entry
+	if ( !cx.next() ) { 
+		return { 
+			message : 'User ' + user_name + ' was not found in the queue'
+		};
+	}
+	
+	// Get the Interaction record
+	var ir = new GlideRecord(this.TN_INTERACTION);
+	ir.get(cx.i_sys_id);
+	
+	// Nothing to do if we can't get the Interaction
+	if ( !ir.isValidRecord() ) { 
+		return { 
+			message : 'Interaction for ' + user_name + ' could not be selected'
+		};
+	}
+	
+	// Abandon the Interaction
+	ir.state = 'closed_abandoned';
+	ir.work_notes = 'Interaction abandoned by user';
+	ir.update();
+	
+	return {
+		message : 'Interaction ' + ir.number + ' for ' + usr.getDisplayValue() + ' was closed (Abandoned)'
+	};
+};
+
+/* 
+ * GetBadge
+ *  GET  /getbadge  /api/sn_walkup/cctcbadge/getbadge
+ * 
+ * @param  {RESTAPIRequest}  - request
+ * @return {object} The result object
+ * @throws {string} Error message
+ */
+BadgeReader.prototype.getBadge = function getBadge( request ) {
+	
+	var params = request.queryParams;
+	
+	var domain_name = params.ServiceNowDomain + ''; 
+	var badge_no    = params.BadgeNumber + ''; 
+	
+	// Validate and lookup the parameters
+	if ( !badge_no ) { throw 'Missing badge number'; }
+	
+	var ENCR = new global.CCTUGlideEncrypter();
+	var encryptedBadge = ENCR.encrypt(badge_no);
+	
+	var usr = new GlideRecordSecure(this.TN_USER);
+	usr.addEncodedQuery(this.getDomainQuery(domain_name));
+	usr.addQuery(this.badge_field, encryptedBadge);
+	usr.query();
+	
+	// Throw an error if no user was found
+	if ( !usr.next() ) { 
+		throw 'Invalid badge number "' + badge_no + '"';
+	}
+	
+	var result = {
+		UserID : usr.user_name + ''
+	};
+	
+	return result;
+};
+
+/* 
+ * GetQueue
+ *  GET  /getqueue  /api/sn_walkup/cctcbadge/getqueue
+ * 
+ * @param  {RESTAPIRequest}  - request
+ * @return {object} The result object
+ * @throws {string} Error message
+ */
+BadgeReader.prototype.getQueue = function getQueue( request ) {
+	
+	var params = request.queryParams;
+	
+	var domain_name = params.ServiceNowDomain + '';
+	var queue_name  = params.QueueID + '';
+	var user_name   = params.UserID + '';
+	
+	var usr = this.getUserByName( user_name, domain_name );
+	
+	if ( !usr || !usr.isValidRecord() ) { 
+		throw 'Invalid User ID "' + user_name + '"'; 
+	}
+	
+	var qr = this.getQueueByName( queue_name, domain_name );
+	
+	if ( !qr || !qr.isValidRecord() ) { 
+		throw 'Invalid Queue ID "' + queue_name + '"'; 
+	}
+	
+	var result = {
+		FirstName : usr.first_name + '',
+		LastName  : usr.last_name + '',
+		Email     : usr.email + '' ,
+		QueuePosition : -1
+	};
+	
+	// Select all open walkup Interactions for the queue
+	var wi = new GlideRecord(this.TN_WALKUP_INTERACTION);
+	wi.addQuery('wc_location_queue', qr.sys_id);
+	wi.addQuery('i_type', 'walkup');
+	wi.addQuery('i_state', 'new');
+	wi.addQuery('wc_is_appointment', false);
+	wi.orderBy('i_sys_created_on');
+	wi.query();
+	
+	// Nothing to do if we can't find the user entry
+	if ( !wi.hasNext() ) { return result; }
+	
+	// Find the position of the user in the queue
+	var pos = 0;
+	while ( wi.next() ) {
+		pos += 1;
+		if ( wi.i_opened_for == usr.sys_id ) {
+			result.QueuePosition = pos;
+			break;
+		}
+	}
+	
+	return result;
+};
+
+/* 
+ * GetSettings
+ *  GET  /getsettings  /api/sn_walkup/cctcbadge/getsettings
+ * 
+ * @param  {RESTAPIRequest}  - request
+ * @return {object} The result object
+ * @throws {string} Error message
+ */
+BadgeReader.prototype.getSettings = function getSettings( request ) {
+	
+	var params = request.queryParams;
+	
+	var domain_name = params.ServiceNowDomain + ''; 
+	var queue_name  = params.QueueID + ''; 
+	
+	// Validate and lookup the parameters
+	var qr = this.getQueueByName( queue_name, domain_name );
+	
+	if ( !qr || !qr.isValidRecord() ) { 
+		throw 'Invalid Queue ID "' + queue_name + '"'; 
+	}
+	
+	// Prepare result body
+	var result = {
+		EmailDomains   : qr.u_email_domains + '',
+		WelcomeMessage : qr.check_in_greeting + '',
+		UserIDIsEmail  : !!qr.u_user_id_is_email,
+		VisitReasons   : [],
+		Image : null
+	};
+	
+	// Collect the Visit Reasons for this location
+	var m2m = new GlideRecordSecure(this.TN_M2M_QUEUE_REASON);
+	m2m.addQuery('wu_location_queue', qr.sys_id);
+	m2m.orderBy('order');
+	m2m.query();
+	
+	while ( m2m.next() ) {
+		result.VisitReasons.push({
+			ID   : m2m.wu_reason + '',
+			Text : m2m.wu_reason.getDisplayValue() + ''
+		});
+	}
+	
+	// Collect the image for this location
+	
+	// No more to do if there's no location image
+	if ( qr.location_image.nil() ) { return result; }
+	
+	// Get the location image attachment record
+	var sa = new GlideRecordSecure(this.TN_ATTACHMENT);
+	sa.get(qr.location_image);
+	
+	// No more to do if no attachment record
+	if ( !sa.isValidRecord() ) { return result; }
+	
+	var gsa = new GlideSysAttachment();
+	result.Image = gsa.getContentBase64(sa) + '';
+	
+	return result;
+};
+
+/* 
+ * GetWaitTime
+ *  GET  /getwaittime  /api/sn_walkup/cctcbadge/getwaittime
+ * 
+ * @param  {RESTAPIRequest}  - request
+ * @return {object} The result object
+ * @throws {string} Error message
+ */
+BadgeReader.prototype.getWaitTime = function getWaitTime( request ) {
+	
+	var params = request.queryParams;
+	
+	var domain_name = params.ServiceNowDomain + ''; 
+	var queue_name  = params.QueueID + ''; 
+	
+	// Validate and lookup the parameters
+	var qr = this.getQueueByName( queue_name, domain_name );
+	
+	if ( !qr || !qr.isValidRecord() ) { 
+		throw 'Invalid Queue ID "' + queue_name + '"'; 
+	}
+	
+	var result = {
+		WaitTime : qr.average_wait_time.getDisplayValue() + ''
+	};
+	
+	return result;
+};
+
+/* 
+ * PostUser
+ *  POST  /postuser  /api/sn_walkup/cctcbadge/postuser
+ * 
+ * @param  {RESTAPIRequest}  - request
+ * @return {object} The result object
+ * @throws {string} Error message
+ */
+BadgeReader.prototype.postUser = function postUser( request ) {
+	
+	var params = request.body.data;
+	
+	var domain_name = params.ServiceNowDomain + ''; 
+	var user_name   = params.UserID + ''; 
+	var first_name  = params.FirstName + ''; 
+	var last_name   = params.LastName + ''; 
+	var email       = params.Email + ''; 
+	var badge_no    = params.BadgeNumber + ''; 
+	
+	// Validate and lookup the parameters
+	var usr = this.getUserByName( user_name, domain_name );
+	
+	if ( !first_name ) { throw 'Missing First Name'; }
+	if ( !last_name ) { throw 'Missing Last Name'; }
+	if ( !email ) { throw 'Missing Email Address'; }
+	if ( !badge_no ) { throw 'Missing Badge number'; }
+	
+	var ENCR = new global.CCTUGlideEncrypter();
+	var badge_data = ENCR.encrypt(badge_no);
+	
+	// If we have found a user, just update the badge data
+	if ( usr ) {
+		usr[this.badge_field] = badge_data;
+		usr.update();
+		return;
+	}
+	
+	// Create a new user
+	usr = new GlideRecordSecure(this.TN_USER);
+	usr.newRecord();
+	usr.sys_domain = this.getDomainId();
+	usr.user_name  = user_name;
+	usr.first_name = first_name;
+	usr.last_name  = last_name;
+	usr.email      = email;
+	usr[this.badge_field] = badge_data;
+	usr.insert();
+	
+};
+
+/* 
+ * PutQueue
+ *  POST  /putqueue  /api/sn_walkup/cctcbadge/putqueue
+ * 
+ * @param  {RESTAPIRequest}  - request
+ * @return {object} The result object
+ * @throws {string} Error message
+ */
+BadgeReader.prototype.putQueue = function putQueue( request ) {
+	
+	var params = request.body.data;
+	
+	var domain_name  = params.ServiceNowDomain + ''; 
+	var queue_name   = params.QueueID + ''; 
+	var user_name    = params.UserID + ''; 
+	var visit_reason = params.VisitReason + ''; 
+	
+	// Validate and lookup the parameters
+	var qr = this.getQueueByName( queue_name, domain_name );
+	
+	if ( !qr || !qr.isValidRecord() ) { 
+		throw 'Invalid Queue ID "' + queue_name + '"'; 
+	}
+	
+	var usr = this.getUserByName( user_name, domain_name );
+	
+	if ( !usr || !usr.isValidRecord() ) { 
+		throw 'Invalid User ID "' + user_name + '"'; 
+	}
+	
+	if ( !visit_reason ) { throw 'Missing visit reason'; }
+	
+	var vr = new GlideRecordSecure(this.TN_WALKUP_REASON);
+	vr.get(visit_reason);
+	
+	if ( !vr.isValidRecord() ) { 
+		throw 'Invalid Visit Reason "' + visit_reason + '"'; 
+	}
+	
+	var reason_text = vr.reason + '';
+	
+	var result = {
+		QueuePosition : '0'
+	};
+	
+	// Check if user already in queue (new), or being seen to (work in progress)
+	
+	// Select all open walkup Interactions for the user in this queue
+	var wi = new GlideRecord(this.TN_WALKUP_INTERACTION);
+	wi.addQuery('wc_location_queue', qr.sys_id);
+	wi.addQuery('i_opened_for', usr.sys_id);
+	wi.addQuery('i_type', 'walkup');
+	wi.addQuery('i_state', 'IN', 'new,work_in_progress');
+	wi.addQuery('wc_is_appointment', false);
+	wi.query();
+	
+	// If the user is not already in the queue, create a walkup interaction for them
+	if ( !wi.next()) {
+		var facade = new sn_walkup.InteractionFacade();
+		facade.createEmpInteraction(usr.sys_id + '', qr.sys_id + '', reason_text, reason_text, false);
+	}
+	
+	// Query the queue again to select all open walkup Interactions for the queue
+	wi = new GlideRecord(this.TN_WALKUP_INTERACTION);
+	wi.addQuery('wc_location_queue', qr.sys_id);
+	wi.addQuery('i_type', 'walkup');
+	wi.addQuery('i_state', 'new');
+	wi.addQuery('wc_is_appointment', false);
+	wi.orderBy('i_sys_created_on');
+	wi.query();
+	
+	// Find the position of the user in the queue
+	var pos = 0;
+	while ( wi.next() ) {
+		pos += 1;
+		if ( wi.i_opened_for == usr.sys_id ) {
+			result.QueuePosition = pos;
+			break;
+		}
+	}
+	
+	return result;
+};
+
+]]></script>
+        <sys_class_name>sys_script_include</sys_class_name>
+        <sys_created_by>huw.nolan</sys_created_by>
+        <sys_created_on>2022-08-17 14:29:23</sys_created_on>
+        <sys_customer_update>false</sys_customer_update>
+        <sys_id>8f25997a87599910c8e455b73cbb3585</sys_id>
+        <sys_mod_count>10</sys_mod_count>
+        <sys_name>BadgeReader</sys_name>
+        <sys_package display_value="TechCenter Blueprint" source="x_mukl_tcb">0bb02868879dd110c8e455b73cbb35c0</sys_package>
+        <sys_policy>read</sys_policy>
+        <sys_replace_on_upgrade>false</sys_replace_on_upgrade>
+        <sys_scope display_value="TechCenter Blueprint">0bb02868879dd110c8e455b73cbb35c0</sys_scope>
+        <sys_update_name>sys_script_include_8f25997a87599910c8e455b73cbb3585</sys_update_name>
+        <sys_updated_by>huw.nolan</sys_updated_by>
+        <sys_updated_on>2022-08-23 14:59:28</sys_updated_on>
+    </sys_script_include>
+</record_update>

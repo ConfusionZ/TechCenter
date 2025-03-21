@@ -1,0 +1,64 @@
+<?xml version="1.0" encoding="UTF-8"?><record_update>
+    <sys_ui_list parent="" relationship="" sys_domain="global" table="x_mukl_tcb_location_feature" version="2" view="sys_ref_list">
+        <sys_ui_list_element action="INSERT_OR_UPDATE">
+            <average_value>false</average_value>
+            <element>name</element>
+            <list_id display_value="x_mukl_tcb_location_feature" element="NULL" name="x_mukl_tcb_location_feature" parent="NULL" relationship="NULL" sys_domain="global" view="e3880522db0212008717f11ebf961930">9cd99b9e1b9d9910dddba7562a4bcb2e</list_id>
+            <max_value>false</max_value>
+            <min_value>false</min_value>
+            <position>0</position>
+            <sum>false</sum>
+            <sys_created_by>huw.nolan</sys_created_by>
+            <sys_created_on>2022-08-16 10:50:42</sys_created_on>
+            <sys_id>98d99b9e1b9d9910dddba7562a4bcb2f</sys_id>
+            <sys_mod_count>0</sys_mod_count>
+            <sys_updated_by>huw.nolan</sys_updated_by>
+            <sys_updated_on>2022-08-16 10:50:42</sys_updated_on>
+        </sys_ui_list_element>
+        <sys_ui_list_element action="INSERT_OR_UPDATE">
+            <average_value>false</average_value>
+            <element>order</element>
+            <list_id display_value="x_mukl_tcb_location_feature" element="NULL" name="x_mukl_tcb_location_feature" parent="NULL" relationship="NULL" sys_domain="global" view="e3880522db0212008717f11ebf961930">9cd99b9e1b9d9910dddba7562a4bcb2e</list_id>
+            <max_value>false</max_value>
+            <min_value>false</min_value>
+            <position>1</position>
+            <sum>false</sum>
+            <sys_created_by>huw.nolan</sys_created_by>
+            <sys_created_on>2022-08-16 10:50:42</sys_created_on>
+            <sys_id>1cd99b9e1b9d9910dddba7562a4bcb2f</sys_id>
+            <sys_mod_count>0</sys_mod_count>
+            <sys_updated_by>huw.nolan</sys_updated_by>
+            <sys_updated_on>2022-08-16 10:50:42</sys_updated_on>
+        </sys_ui_list_element>
+        <sys_ui_list action="INSERT_OR_UPDATE">
+            <average_value>false</average_value>
+            <element/>
+            <max_value>false</max_value>
+            <min_value>false</min_value>
+            <name>x_mukl_tcb_location_feature</name>
+            <parent/>
+            <position/>
+            <relationship/>
+            <sum>false</sum>
+            <sys_class_name>sys_ui_list</sys_class_name>
+            <sys_created_by>huw.nolan</sys_created_by>
+            <sys_created_on>2022-08-16 10:50:42</sys_created_on>
+            <sys_customer_update>false</sys_customer_update>
+            <sys_domain>global</sys_domain>
+            <sys_domain_path>/</sys_domain_path>
+            <sys_id>9cd99b9e1b9d9910dddba7562a4bcb2e</sys_id>
+            <sys_mod_count>0</sys_mod_count>
+            <sys_name>x_mukl_tcb_location_feature</sys_name>
+            <sys_package display_value="TechCenter Blueprint" source="x_mukl_tcb">0bb02868879dd110c8e455b73cbb35c0</sys_package>
+            <sys_policy/>
+            <sys_replace_on_upgrade>false</sys_replace_on_upgrade>
+            <sys_scope display_value="TechCenter Blueprint">0bb02868879dd110c8e455b73cbb35c0</sys_scope>
+            <sys_update_name>sys_ui_list_x_mukl_tcb_location_feature_sys_ref_list</sys_update_name>
+            <sys_updated_by>huw.nolan</sys_updated_by>
+            <sys_updated_on>2022-08-16 10:50:42</sys_updated_on>
+            <sys_user/>
+            <view display_value="Reference List" name="sys_ref_list">e3880522db0212008717f11ebf961930</view>
+            <view_name/>
+        </sys_ui_list>
+    </sys_ui_list>
+</record_update>

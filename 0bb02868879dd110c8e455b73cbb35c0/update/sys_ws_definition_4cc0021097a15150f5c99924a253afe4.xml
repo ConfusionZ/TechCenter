@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?><record_update table="sys_ws_definition">
+    <sys_ws_definition action="INSERT_OR_UPDATE">
+        <active>true</active>
+        <base_uri>/api/x_mukl_tcb/badge_reader</base_uri>
+        <consumes>application/json,application/xml,text/xml</consumes>
+        <consumes_customized>false</consumes_customized>
+        <default_version>No active default version</default_version>
+        <doc_link/>
+        <enforce_acl>cf9d01d3e73003009d6247e603f6a990</enforce_acl>
+        <is_versioned>false</is_versioned>
+        <name>TechCenter Badge Reader</name>
+        <namespace>x_mukl_tcb</namespace>
+        <produces>application/json,application/xml,text/xml</produces>
+        <produces_customized>false</produces_customized>
+        <service_id>badge_reader</service_id>
+        <short_description>TechCenter Badge Reader</short_description>
+        <sys_class_name>sys_ws_definition</sys_class_name>
+        <sys_created_by>huw.nolan</sys_created_by>
+        <sys_created_on>2022-08-22 09:30:11</sys_created_on>
+        <sys_customer_update>false</sys_customer_update>
+        <sys_id>4cc0021097a15150f5c99924a253afe4</sys_id>
+        <sys_mod_count>1</sys_mod_count>
+        <sys_name>TechCenter Badge Reader</sys_name>
+        <sys_package display_value="TechCenter Blueprint" source="x_mukl_tcb">0bb02868879dd110c8e455b73cbb35c0</sys_package>
+        <sys_policy/>
+        <sys_replace_on_upgrade>false</sys_replace_on_upgrade>
+        <sys_scope display_value="TechCenter Blueprint">0bb02868879dd110c8e455b73cbb35c0</sys_scope>
+        <sys_update_name>sys_ws_definition_4cc0021097a15150f5c99924a253afe4</sys_update_name>
+        <sys_updated_by>huw.nolan</sys_updated_by>
+        <sys_updated_on>2022-08-22 09:34:46</sys_updated_on>
+    </sys_ws_definition>
+</record_update>

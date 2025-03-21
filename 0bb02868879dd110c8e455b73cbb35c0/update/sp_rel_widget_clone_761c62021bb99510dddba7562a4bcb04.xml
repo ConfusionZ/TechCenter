@@ -1,0 +1,2390 @@
+<?xml version="1.0" encoding="UTF-8"?><record_update table="sp_rel_widget_clone">
+    <sp_rel_widget_clone action="INSERT_OR_UPDATE">
+        <child display_value="TCBS ESSP Online check-in experience">f61cae8e1b799510dddba7562a4bcbeb</child>
+        <cloned>2022-08-10 10:59:36</cloned>
+        <last_validated>2022-08-10 10:59:36</last_validated>
+        <parent display_value="Online check-in experience">f84cfc133b7303001d132c2b54efc476</parent>
+        <payload>&lt;?xml version="1.0" encoding="UTF-8"?&gt;&lt;sp_widget&gt;&lt;category&gt;custom&lt;/category&gt;&lt;client_script&gt;&lt;![CDATA[function($scope, $anchorScroll, $timeout, $location, spUtil, i18n, walkUpModal, spModal, walkUpQueue, formatWalkUpSchedule, spScUtil, $ocLazyLoad) {
+	/* widget controller */
+	var c = this;
+	var CURRENT_PAGE = 'CHECK_IN';
+	var OTHER_OPTION = '0';
+	var FETCH_APPTMNT_INTERVAL = 15;
+	var STATUS_OK = 200;
+	var APPOINTMENT_VIEW = "appointment";
+	var urlParams = $location.search();
+
+	$scope.showHelpForAppointmentContactType = false;
+
+	// Controller to fetch appointment at an interval
+	var apptmntIntervalCtrl = walkUpQueue.apptmntIntervalCtrl();
+	apptmntIntervalCtrl.setIntervalTime(FETCH_APPTMNT_INTERVAL);
+
+	// for the case when a user directly goes to the location through a link
+	if (urlParams.location_id) {
+		c.data.locationId = urlParams.location_id;
+		c.data.action = c.data.user.employee;
+		c.data.showQueueName = true;
+		c.showAppointmentAlert = true;
+
+		c.server.update().then(function() {
+			c.data.action = undefined;
+			if (!c.data.queue_name) {
+				c.data.showPicker = true;
+				c.data.items = '';
+				c.data.locationId = "";
+				c.data.showQueuePosition = false;
+				c.data.resultsFound = false;
+			} else {
+				watchInteractionRecords(urlParams.location_id);
+				initializePage(urlParams.location_id);
+			}
+		});
+	} else {
+		c.data.geoLocating = true;
+		var locating = true;
+
+		navigator.geolocation.getCurrentPosition(
+			function(position) {
+				if (!locating)
+					return;
+
+				var geoLoc = position.coords;
+				locating = false;
+				loadLocation(geoLoc);
+			},
+			function(error) {
+				if (!locating)
+					return;
+
+				// if geolocation fails (blocked by user), send undefined coordinates which server script will handle
+				var geoLoc = {
+					latitude: undefined,
+					longitude: undefined
+				};
+				locating = false;
+				loadLocation(geoLoc);
+			},
+			// DEF0187152:  When location services are turned off at the OS or Browser level (per system preferences), the page hangs waiting for navigator.geolocation.getCurrentPosition() runs.  This is because getCurrentPosition() doesn't have permission to complete, and success() and error() callbacks are never called.  This timeout forces a callback to be called when one hasn't yet.
+			{ timeout: 4000 }
+		);
+
+		setTimeout(function() {
+			if (locating) {
+				locating = false;
+				loadLocation({
+					latitude: undefined,
+					longitude: undefined
+				});
+			}
+		}, 5000);
+	}
+
+	// Set default reason message as employee greeting. Reasonmsg is reset if appointment panel is on behalf of someone else
+	c.data.reasonMsg = c.data.msgs.employeeGreeting;
+	c.data.upcomingAppointmentsHeading = c.data.msgs.yourUpcomingAppointments;
+	c.data.rescheduleMsg = c.data.msgs.rescheduleYourAppointment;
+	c.isLoadingAppointments = false;
+
+	// Determine which panel to display based on url params
+	if (urlParams.view === APPOINTMENT_VIEW)
+		c.checkInPanel = false;
+	else
+		c.checkInPanel = true;
+
+	// Initialize our schedule widget
+	spUtil.get('walk-up-schedule').then(function(response) {
+		c.data.scheduleWidget = response;
+	});
+
+	// Set our scope function to detect an away state based off the embedded location widget
+	c.displayCheckIn = function(schedule) {
+		if (!schedule || !schedule.isCheckInOpen || schedule.enableAway)
+			return false;
+		return true;
+	};
+
+	// Check for when enable away state is enabled. When the schedule is closed, it will take precedence over
+	// the away state.
+	c.isAway = function(schedule) {
+		return schedule &amp;&amp; schedule.enableAway &amp;&amp; schedule.isCheckInOpen;
+	}
+
+	// Check for when the walk-up check-in is closed due to hours of operation.
+	c.isClosed = function(schedule) {
+		return schedule &amp;&amp; !schedule.isCheckInOpen;
+	}
+
+	// checks to see if these variables are undefined. If they are then the page is still loading
+	c.isLoading = function(schedule, locationId, waitingList) {
+		return schedule === undefined || locationId === undefined || waitingList === undefined;
+	};
+
+	/**
+	 * Set user selected reason for appointments
+	 *
+	 * @param {Object} reason the user selected for an appointment
+	 */
+	c.onApptmntReasonSelect = function(reason) {
+		if (reason)
+			c.data.apptmntSelectedReasonId = reason.value;
+		else
+			c.data.apptmntSelectedReasonId = '';
+	}
+
+	/**
+	 * Set user selected reason for online check-in
+	 *
+	 * @param {Object} reason that the user selected for online check-in
+	 */
+	c.onReasonSelect = function(reason) {
+		if (reason) {
+			c.data.selectedIssueId = reason.value;
+			c.data.selectedIssueTextEntry = reason.display_text_area;
+		} else {
+			c.data.selectedIssueId = null;
+			c.data.selectedIssueTextEntry = null;
+		}
+	}
+
+	/**
+	 * Fetch contextual search results for regular online check-in
+	 *
+	 * @param {string} searchText
+	 * @return a promise from the timeout or null
+	 */
+	c.getCheckInCTXSearchResults = function(searchText) {
+		if (searchText === '') {
+			c.isReasonSelected = false;
+			clearCTXSearchResults();
+			return null;
+		}
+		else {
+			c.isReasonSelected = true;
+			c.data.checkInSearchText = searchText;
+			return getCTXSearchResults(searchText);
+		}
+	}
+
+	/**
+	 * Fetch contextual search results when creating appointments
+	 *
+	 * @param {string} searchText
+	 * @return a promise from the timeout or null
+	 */
+	c.getApptmntCTXSearchResults = function(searchText) {
+		if (searchText === '') {
+			c.isApptmntReasonSelected = false;
+			clearCTXSearchResults();
+			return null;
+		}
+		else {
+			c.isApptmntReasonSelected = true;
+			c.data.apptmntSearchText = searchText;
+			return getCTXSearchResults(searchText);
+		}
+	}
+
+	/**
+	 * Creates an appointment using service catalog's record producer API
+	 *
+	 * @param {Object} snAppointment is the payload constructed in the appointment booking widget
+	 * @param {Boolean} onBehalf is set to true if this appointment is being scheduled by a delegated person
+	 */
+	c.createAppointment = function(snAppointment, callback, onBehalf) {
+		var catalogID;
+		try {
+			// Parse the snAppointment object to get the catalogID
+			var sn_appointment = JSON.parse(snAppointment);
+			catalogID = sn_appointment.config.catalogId;
+
+			// Ensure that there is an associated catalogID
+			if (!catalogID) {
+				spUtil.addErrorMessage(c.data.msgs.scheduleAppointmentError);
+				callback(false);
+				return false;
+			}
+		} catch (e) {
+			spUtil.addErrorMessage(c.data.msgs.scheduleAppointmentError);
+			callback(false);
+			return false;
+		}
+
+		// Set the payload. These attributes are the same variables on the this location's
+		// appointment record producer
+
+		var payload = {
+			sn_appointment: snAppointment,
+			location: c.data.cmnLocationId,
+			reason: c.data.apptmntSelectedReasonId,
+			reason_description: c.data.apptmntSearchText,
+			contact_type: c.data.currentAppointmentContactType
+		}
+
+		if (onBehalf)
+			payload.contact = c.data.userName.value;
+		else
+			payload.contact = c.data.currentUser;
+
+		// Create an appointment through a record producer
+		spScUtil
+			.submitProducer(catalogID, payload)
+			.then(function(response) {
+			if (response.status === STATUS_OK &amp;&amp; response.data.result) {
+				if (response.data.result.number) {
+					fetchAllAppointmentsInfo(onBehalf, payload.contact, callback);
+				} else {
+					callback(false);
+				}
+				$scope.$emit("$$uiNotification", response.data.result.$$uiNotification);
+			} else {
+				spUtil.addErrorMessage(c.data.msgs.scheduleAppointmentError);
+				callback(false);
+			}
+		});
+	}
+
+	/**
+	 * Sends server geolocated coordinates (if successful) and receives closest
+	 * walk-up location. Falls back to user defined coordinates if geolocation unsuccessful.
+	 */
+	function loadLocation(geoCoords) {
+		c.data.action = c.data.userAction.getLocation;
+		c.data.lat = geoCoords.latitude;
+		c.data.lon = geoCoords.longitude;
+		c.data.hasGeoLoc = (geoCoords.latitude &amp;&amp; geoCoords.longitude);
+		c.server.update().then(function() {
+			c.data.action = undefined;
+			if (c.data.error)
+				spUtil.addInfoMessage(c.data.msgs.geoLocFailMsg);
+			else if (c.data.closest_location_id) {
+				//Modify url params to update the loc id.
+				$location.search('location_id', c.data.closest_location_id);
+			} else {
+				// show data picker if geolocation was blocked
+				c.data.showPicker = true;
+			}
+			// hide geoLocating message and show next screen by setting geoLocating to false
+			c.data.geoLocating = false;
+		});
+	}
+
+	// Logic for disabling checkin button based on other input field.
+	c.empCheckinBtnDisabled = function() {
+		if (!c.isReasonSelected)
+			return true;
+
+		return false;
+	};
+
+	c.showLocPicker = function() {
+		c.data.locId = '';
+		c.data.showLocPicker = true;
+		c.data.showQueueName = false;
+		setTimeout(function(){
+			jQuery('#s2id_location-dropdown').select2('open');
+		}, 100);
+	};
+
+	c.showQueueName = function() {
+		c.data.showQueueName = true;
+		c.data.showLocPicker = false;
+		setTimeout(function(){
+			jQuery('.nav.nav-tabs li:first-child a').focus();
+			// set focus after cancelling Change location
+		}, 0);
+	};
+
+	c.setLocation = function(location_id) {
+		c.data.locationId = location_id;
+		// If user selects the same location that he has checked in on, avoid a redirect and display the checkin info.
+		if (urlParams.location_id  === location_id ) {
+			c.data.showLocPicker = false;
+			c.data.showQueueName = true;
+		}
+		c.server.update();
+		$location.search('location_id', location_id);
+		// don't set focus here as a new location is a new page. tabs can be different.
+	};
+
+	c.leaveQueue = function() {
+		walkUpModal.promptModal($scope, c.data.msgs.leaveQueueHeaderMsg, c.data.msgs.leaveQueueInfoMsg,
+														c.data.msgs.agreeModalMsg, c.data.msgs.stayInQueueMsg, clearFields, postLeaveQueueConf, 'promptConfirmationModal');
+	};
+
+
+
+	/* Handler for user selection in appointment panel.
+	1. Make a call to the server and get selected users appointment details.
+	2. Render appointment select or reseelct widget based on data received.
+	*/
+	c.userSelected = function(userId) {
+		c.data.appointmentReselectObjs = null;
+		if (userId) {
+			c.isUserSelected = true;
+
+			i18n.getMessage("{0}'s upcoming appointments", function(msg) {
+				c.data.upcomingAppointmentsHeading = msg.withValues([c.data.userName.displayValue]);
+			});
+
+			i18n.getMessage("Click to reschedule {0}'s appointments", function(msg) {
+				c.data.rescheduleMsg = msg.withValues([c.data.userName.displayValue]);
+			});
+
+			c.getReselectWidgets(true, userId);
+		} else {
+			c.isUserSelected = false;
+		}
+	};
+
+	/* Handler called when radio button for selecting delegation is toggled
+	* @param {Boolean} onBehalf is set to true if selection has switched to book on behalf of someone else
+	*/
+	c.setOnBehalf = function(onBehalf) {
+		c.data.onBehalf = onBehalf;
+		c.data.appointmentReselectObjs = [];
+		c.data.userName = "";
+		c.isUserSelected = false;
+
+		if (!onBehalf) {
+			c.getReselectWidgets(onBehalf, "");
+			c.data.reasonMsg = c.data.msgs.employeeGreeting;
+			c.data.upcomingAppointmentsHeading = c.data.msgs.yourUpcomingAppointments;
+			c.data.rescheduleMsg = c.data.msgs.rescheduleYourAppointment;
+		} else
+			c.data.reasonMsg = c.data.msgs.onbehalfReasonMsg;
+	}
+
+	c.submitEmployeeRequest = function() {
+		c.data.showTextArea = false;
+		c.data.action = c.data.user.employee;
+		//Post this.data to the Server Script.
+		c.server.update().then(function() {
+			c.data.action = undefined;
+			if (c.data.error) {
+				spUtil.addErrorMessage(c.data.msgs.errorMsg);
+			} else if (c.data.isPresentInDiffQueue) {
+				promptUser(c.data.msgs.differentQueueHeaderMsg, c.data.msgs.differentQueueInfoMsg, c.data.msgs.agreeSwitchModalMsg, c.data.msgs.stayInOtherQueueMsg);
+			} else {
+				c.data.showLocPicker = false;
+				c.data.showQueuePosition = true;
+				c.data.showQueueName = true;
+			}
+		});
+	};
+
+	c.toggleCheckInPanel = function() {
+		c.checkInPanel = true;
+	}
+
+	c.toggleAppointmentPanel = function() {
+		c.checkInPanel = false;
+	}
+
+	c.closeAppointmentAlert = function() {
+		c.showAppointmentAlert = false;
+	}
+
+	c.refreshReselectWidgets = function() {
+		c.getReselectWidgets(c.data.onBehalf, c.data.userName?c.data.userName.value: "");
+	}
+
+	c.getReselectWidgets = function(onBehalf, onbehalfUserId) {
+		c.isLoadingAppointments = true;
+		c.server.get({
+			action: c.data.userAction.getRescheduleWidgets,
+			onBehalf: onBehalf,
+			onbehalfUserId: onbehalfUserId
+		}).then(function(response) {
+			c.isLoadingAppointments = false;
+			c.data.hasAppointmentBooking = response.data.hasAppointmentBooking;
+
+			if (c.data.hasAppointmentBooking)
+				setAppointmentTaskState(response.data, onBehalf, onbehalfUserId);
+		});
+	}
+
+	/**
+	 * Will initialize the record watcher for the interaction table on this page. Each time there
+	 * is a change, it will fetch the latest queue status.
+	 *
+	 * @param {string} locationId - The sys_id of the selected walk-up location
+	 */
+	function watchInteractionRecords(locationId) {
+		// Record watch for interaction queue
+		spUtil.recordWatch($scope, 'interaction', 'location=' + c.data.queue_location_id, function(name, data) {
+			fetchQueue(c.data.locationTimeZone, locationId);
+			if (c.data.showWaitTime) {
+				//Recompute estimated wait time if there was a change on intereaction detected.
+				computeOnlineWaitTime(locationId, c.data.locationTimeZone);
+			}
+
+		});
+	}
+
+	/**
+	 * Fetch data, for the current walk-up location to be used to initialize the page.
+	 *
+	 * @param {string} locationId - The sys_id of the selected walk-up location
+	 **/
+	function initializePage(locationId) {
+		c.server.get({
+			action: c.data.userAction.getConfig
+		}).then(function(response) {
+			var location = response.data.location;
+			var locationTimeZone = spUtil.getMomentTimeZone(response.data.locationTimeZone);
+			c.data.aptBehalfOf = response.data.isApptOnBehalfEnabled;
+			c.data.isEligible = response.data.userOnBehalfEligibility;
+			$scope.appt_for = "for_me";
+
+			/*Show panel for onbehalf appointment booking only if the configuration on queue record is enabled
+			and user is part of delegation assignment group.*/
+			if(c.data.aptBehalfOf === '1' &amp;&amp; c.data.isEligible) {
+				c.data.showOnBehalfOption = true;
+			}  else {
+				c.data.showOnBehalfOption = false;
+			}
+			var locationImage =
+					location.location_image ?
+					location.location_image + '.iix' :
+			null;
+
+			var weekRange = formatWalkUpSchedule.getCurrentWeekSpan(locationTimeZone);
+
+			// Make another call to the server in order to fetch the schedule span.
+			fetchScheduleSpan(weekRange, locationTimeZone);
+
+			c.location = {
+				name: location.name,
+				description: location.description,
+				image: locationImage,
+				maxResults: location.max_search_results
+			};
+
+			c.data.issueChoices = response.data.reasonList;
+			c.data.positionNotification = response.data.positionNotification;
+			c.data.enableOnlineCheckIn = parseInt(response.data.enableCheckIn);
+			c.data.lastCheckIn = response.data.lastCheckIn;
+			c.data.scheduleMessage = {};
+			c.data.scheduleMessage.closedMessage = response.data.closedMessage;
+			c.data.scheduleMessage.awayMessage = response.data.awayMessage;
+			c.data.noteScheduleMsg = response.data.noteScheduleMsg;
+			c.data.appointmentSelect = response.data.appointmentSelect;
+			c.data.hasAppointmentBooking = response.data.hasAppointmentBooking;
+			c.data.showWaitTime = response.data.showWaitTime;
+			c.data.locationTimeZone	= spUtil.getMomentTimeZone(response.data.locationTimeZone);
+			c.data.maxNumApptsUser = response.data.maxNumApptsUser;
+
+			if(c.data.showWaitTime) {
+				computeOnlineWaitTime(locationId, c.data.locationTimeZone);
+				watchInteractionRecords(locationId);
+			}
+
+			watchLocationQueueRecord(locationId);
+
+			if (c.data.hasAppointmentBooking)
+				setAppointmentTaskState(response.data, false);
+
+			c.data.recordProducer = response.data.recordProducer;
+			c.data.phoneNumber = response.data.phoneNumber;
+
+			c.data.cmnLocationId = response.data.cmnLocationId;
+			c.data.currentUser = response.data.currentUser;
+			c.data.noteScheduleMsg = response.data.noteScheduleMsg;
+			c.data.isApptmntEnabled = response.data.isApptmntEnabled;
+			c.data.enableKiosk = response.data.enableKiosk;
+			c.data.showKiosk = response.data.showKiosk;
+			c.data.displayTechnician = response.data.displayTechnician;
+			c.data.contactTypesForAppointment = response.data.contactTypesForAppointment;
+			c.data.allowToPickContactType = (response.data.contactTypesForAppointment === "both");
+			c.data.currentAppointmentContactType = (response.data.contactTypesForAppointment === "both" ? 'in_person' : c.data.contactTypesForAppointment);
+
+			// Set up interval to fetch appointments
+			if (response.data.isApptmntEnabled) {
+				apptmntIntervalCtrl.setInterval(function() {
+					fetchQueue(locationTimeZone, locationId);
+				});
+			} else {
+				apptmntIntervalCtrl.clearInterval();
+			}
+
+			fetchQueue(locationTimeZone, locationId);
+		});
+	}
+
+
+	/**
+	 * Fetch estimated wait time for the online checkin experience. Set the view to display the
+	 * estimated wait time based on if user is already checked into the queue or not.
+	 *
+	 * @param {string} locationId- The sys_id of the selected walk-up location
+	 * @param {string} locationTimeZone - The timezone of the queue.
+	 **/
+	function computeOnlineWaitTime(locationId, locationTimeZone) {
+		walkUpQueue.fetchOnlineWaiting(locationTimeZone, locationId, c.data.isApptmntEnabled, function(data) {
+			c.data.userPosition = data.userPosition;
+			c.server.get({
+				action: c.data.userAction.fetchWaitTime,
+				location: locationId,
+				usersPosition: c.data.userPosition
+			}).then(function(response) {
+				c.data.waitTime = response.data.waitTime;
+				//User is checked in and has a queue position asssigned
+				if (c.data.userPosition !== 0) {
+					showYourWaitTimeMsg(c.data.waitTime);
+				} else  {
+					//User is not checked in, show queues wait time
+					showWaitTimeMsg(c.data.waitTime);
+				}
+			});
+
+		});
+
+	}
+
+
+	/**
+	 * Record watcher for location queues. Recompute the wait time to be displayed on online checkin screen
+	 *if there was a change to average_wait_time field.
+	 * @param {string} locationId- The sys_id of the selected walk-up location
+	 **/
+	function watchLocationQueueRecord(locationId) {
+		// Record watch for wu_location_queue
+		spUtil.recordWatch($scope, 'wu_location_queue', 'sys_id=' + locationId , function(name) {
+			var data = name.data;
+			for (var i = 0, len = data.changes.length; i &lt; len; i++ ) {
+				if (data.changes[i] === 'average_wait_time' &amp;&amp; c.data.showWaitTime)
+					computeOnlineWaitTime(locationId, c.data.locationTimeZone);
+				else if (data.changes[i] === 'show_kiosk')
+					c.data.showKiosk = data.record.show_kiosk.value == 'true' ? true: false;
+				else if (data.changes[i] === 'display_technician')
+					c.data.displayTechnician = data.record.display_technician.value == 'true'? '1': '0';
+			}
+		});
+	}
+
+
+	/**
+	 * Fetch the times of availability given a range of dates. Set the view to display the
+	 * hours of operation to the user.
+	 *
+	 * @param {string} locationId- The sys_id of the selected walk-up location
+	 * @param {object} range - The date range to get schedule availability.
+	 * @param {string} timeZone - The timezone of the range.
+	 **/
+	function fetchScheduleSpan(range, timeZone) {
+		if (!range || !timeZone) {
+			c.scheduleSpan = [];
+			c.hasSchedule = false;
+			return null;
+		}
+
+		c.server.get({
+			action: c.data.userAction.fetchWeekSchedule,
+			spanRange: range,
+			locationTz: timeZone
+		}).then(function(response) {
+			var schedule = response.data.weekSchedule;
+			var scheduleSpan = formatWalkUpSchedule.formatSchedule(schedule.span, timeZone);
+			c.scheduleSpan = scheduleSpan;
+			c.hasSchedule = schedule.hasSchedule;
+		});
+	}
+
+	/**
+	 * Given the user position, determine whether to render a modal to notify users to
+	 * head over to the walk-up location. Return false when positionNotification is 0.
+	 *
+	 * @param {number} userPosition - The user's current place in line.
+	 **/
+	function shouldNotifyUserPosition(userPosition, previousPosition, positionToNotify) {
+		var positionNotification = parseInt(positionToNotify);
+
+		if (isNaN(positionNotification))
+			return false;
+
+		// Render when the current position is not equal to the previous position,
+		// in order to prevent the modal from displaying twice.
+		return positionNotification &amp;&amp;
+			(userPosition === positionNotification &amp;&amp;
+			 userPosition !== previousPosition);
+	}
+
+	/**
+	 * Fetch the currently waiting users and the currently serviced users.
+	 * @param {string} locationId - sysId of the walk-up location associated on this page
+	 **/
+	function fetchQueue(locationTimeZone, locationId) {
+		walkUpQueue.fetchOnlineWaiting(locationTimeZone, locationId, c.data.isApptmntEnabled, function(data) {
+			var notEmpty = (data.head.length !== 0 || data.tail.length !== 0);
+
+			// When the current user is in the same place in line as the notification position.
+			if (shouldNotifyUserPosition(data.userPosition, c.previousPosition, c.data.positionNotification))
+				walkUpModal.thresholdModal($scope, data.userPosition, 'onlineConfirmationModal');
+
+			// Keep track of user's previous position
+			c.previousPosition = data.userPosition;
+
+			c.waitingList = {
+				firstUpNext: data.head,
+				secondUpNext: data.tail,
+				tailIndex: data.tailStart,
+				notEmpty: notEmpty,
+				userPosition: data.userPosition,
+				renderDivider: data.shouldRenderDivider,
+				waitOption: data.waitOption
+			};
+		});
+
+		walkUpQueue.fetchOnlineServiced(locationTimeZone, locationId, function(data) {
+			var notEmpty = (data.nowServing.length !== 0);
+			c.nowServing = data.nowServing;
+			c.isServicedListNotEmpty = notEmpty;
+			c.isUserServiced = data.isUserServiced;
+		});
+	}
+
+	function showWaitTimeMsg(waitTime) {
+		i18n.getMessage('The current estimated wait time is {0} min', function(msg) {
+			c.waitTimeMessage = msg.withValues([waitTime]);
+		});
+	}
+
+
+	function showYourWaitTimeMsg(waitTime) {
+		i18n.getMessage('Your estimated wait time is {0} min', function(msg) {
+			c.yourWaitTimeMessage = msg.withValues([waitTime]);
+		});
+	}
+
+	//On change listener for other text area
+	function otherIssueChange(otherIssue) {
+		if (otherIssue) {
+			c.server.update();
+		} else {
+			c.data.items = '';
+			c.data.resultsFound = false;
+		}
+	}
+
+	function promptUser(promptHeaderMsg, promptMsg, agreeBtn, clearBtn) {
+		walkUpModal.promptModal($scope, promptHeaderMsg, promptMsg, agreeBtn, clearBtn,
+														clearFields, postQueueChange, 'promptConfirmationModal');
+	}
+
+	function postQueueChange() {
+		c.data.agree = true;
+		c.server.update().then(function() {
+			c.data.showQueuePosition = true;
+			c.data.showQueueName = true;
+			clearFields();
+		});
+	}
+
+	function postLeaveQueueConf() {
+		c.data.agree = true;
+		c.data.isPresentInDiffQueue = false;
+		c.server.update().then(function() {
+			c.data.showLocPicker = false;
+			c.data.showQueuePosition = false;
+			c.data.showQueueName = true;
+			c.data.userPresent = false;
+			clearSearchParams();
+			clearFields();
+		});
+	}
+
+	function clearSearchParams() {
+		c.data.selectedIssueId = '';
+		c.data.otherIssue = '';
+		c.data.showResults = false;
+		c.data.items = '';
+		c.data.resultsFound = false;
+		c.isReasonSelected = false;
+	}
+
+	// Clean the state of the widget after a submission
+	function clearFields() {
+		c.data.isPresentInDiffQueue = false;
+		c.data.specificNotification = false;
+		c.data.newInteraction = false;
+		c.data.recordFound = false;
+		c.data.userSysId = '';
+		c.data.guestRecordFound = false;
+		c.data.action = '';
+		c.data.error = false;
+		c.data.agree = false;
+		c.data.showTextArea = false;
+
+		c.data.empName = {
+			displayValue: '',
+			value: '',
+			name:'empName'
+		};
+	}
+
+	/**
+	 * Reset contextual search results
+	 */
+	function clearCTXSearchResults() {
+		c.data.items = [];
+		c.data.searchText = '';
+		c.data.resultsFound = false;
+	}
+
+	/**
+	 * Fetch contextual search results for a given text
+	 *
+	 * @param {string} searchText
+	 * @return a promise from timeout
+	 */
+	function getCTXSearchResults(searchText) {
+		return $timeout(function() {
+			c.data.searchText = searchText;
+			c.data.action = c.data.userAction.getCTXSearchResults;
+			c.server.update();
+			$anchorScroll();
+		}, 800);
+	}
+
+	function fetchAllAppointmentsInfo(onBehalf, onbehalfUserId, callback) {
+		c.isLoadingAppointments = true;
+		c.server.get({
+			action: c.data.userAction.getRescheduleWidgets,
+			onBehalf: onBehalf,
+			onbehalfUserId: onbehalfUserId
+		}).then(function(response) {
+			c.isLoadingAppointments = false;
+			if (response.data.hasAppointmentBooking) {
+				var firstApptTimeStamps = setAppointmentTaskState(response.data, onBehalf, onbehalfUserId);
+				if (firstApptTimeStamps &amp;&amp; firstApptTimeStamps.length &gt; 1) {
+					i18n.getMessage('You have successfully scheduled an appointment for {0} to {1}', function(msg) {
+						var startLocalized = getLocalizedTime(firstApptTimeStamps[0], 'MMMM Do h:mma');
+						var endLocalized = getLocalizedTime(firstApptTimeStamps[1], 'h:mma');
+						spUtil.addInfoMessage(msg.withValues([startLocalized, endLocalized]));
+					});
+				} else {
+						spUtil.addInfoMessage(c.data.msgs.scheduleAppointmentSuccess);
+				}
+
+				// Clear the selected reason made for an appointment
+				c.data.apptmntSelectedReasonId = '';
+				c.isApptmntReasonSelected = false;
+				c.data.currentAppointmentContactType = (c.data.contactTypesForAppointment === "both" ? 'in_person' : c.data.contactTypesForAppointment);
+				callback(true);
+			} else {
+				spUtil.addErrorMessage(c.data.msgs.scheduleAppointmentError);
+				callback(false);
+			}
+		});
+	}
+
+	if (g_lang != 'en') {
+		var momentLocale = ['/scripts/libs/moment/locale/' + spUtil.localeMap[g_lang] + '.js'];
+		$ocLazyLoad.load(momentLocale);
+	}
+
+	function getLocalizedTime(dateTime, format) {
+		if (!dateTime || !format)
+			return;
+
+		var localizedTime;
+		if (c.data.locationTimeZone &amp;&amp; g_lang != 'en')
+			localizedTime = moment(dateTime).locale(spUtil.localeMap[g_lang]).tz(spUtil.getMomentTimeZone(c.data.locationTimeZone)).format(format);
+		else if (c.data.locationTimeZone &amp;&amp; g_lang == 'en')
+			localizedTime = moment(dateTime).tz(spUtil.getMomentTimeZone(c.data.locationTimeZone)).format(format);
+		else if (g_lang != 'en')
+			localizedTime = moment(dateTime).locale(spUtil.localeMap[g_lang]).format(format);
+		else
+			localizedTime = moment(dateTime).format(format);
+
+		return localizedTime;
+	}
+
+	/**
+	 * Convert appointment time in human readable format.
+	 *
+	 * @param {string} dateTime
+	 */
+	function formatApptmntTime(startTime, endTime) {
+		var startLocalized = getLocalizedTime(startTime, 'MMMM Do h:mma');
+		var endLocalized = getLocalizedTime(endTime, 'h:mma');
+
+		if (startLocalized &amp;&amp; endLocalized) {
+			i18n.getMessage('You have an upcoming appointment on {0} to {1}', function(msg) {
+				c.apptmntMessage = msg.withValues([startLocalized, endLocalized]);
+			});
+
+			i18n.getMessage('You have an upcoming appointment on {0} to {1}', function(msg) {
+				c.ariaLabelApptmntMessage = msg.withValues([startLocalized, endLocalized]);
+			});
+		}
+	}
+
+
+	/**
+	 * Set the client side state to reflect the current state of the users appointments.
+	 *
+	 * @param {Object} data is the payload from the server when calling the action getConfig,
+	 * or getRescheduleWidgets
+	 */
+	function setAppointmentTaskState(data, onBehalf, onbehalfUserId) {
+		c.data.userHasAppointment =  data.appointmentReselectObjs &amp;&amp; data.appointmentReselectObjs.length &gt; 0;
+		c.data.appointmentReselectObjs = data.appointmentReselectObjs;
+		c.data.appointmentSelect = data.appointmentSelect;
+
+		var firstUpcomingApptSt, firstUpcomingApptEd;
+
+		if (c.data.userHasAppointment) {
+			for (var i = 0; i &lt; c.data.appointmentReselectObjs.length; i++) {
+				var apptReselectObj = c.data.appointmentReselectObjs[i];
+
+				if (!apptReselectObj)
+					continue;
+
+				// If state of appt is work in progress, compute the date to display in appointment card
+				if (apptReselectObj.state == 'work_in_progress') {
+					//Format should be like Fri, Jul 30, 2021 14:30 - 15:30 (US/Pacific)
+					var startFormatted = getLocalizedTime(apptReselectObj.windowStart, 'ddd, MMM D, YYYY hh:mm');
+					var endFormatted = getLocalizedTime(apptReselectObj.windowEnd, 'hh:mm');
+					apptReselectObj.windowDisplayValue = startFormatted + ' - ' + endFormatted + ' (' + c.data.locationTimeZone +')';
+
+					var duration = moment.duration(moment(apptReselectObj.windowEnd).diff(moment(apptReselectObj.windowStart)));
+					apptReselectObj.duration = (Math.round((duration.asMinutes()/60) * 100))/100;
+				}
+
+				// If the current view is not on behalf of someone else, set the first upcoming appointment
+				// start &amp; end times so that banner message can be computed
+				if (!onBehalf &amp;&amp; (!firstUpcomingApptSt || !firstUpcomingApptEd)) {
+					if (apptReselectObj.reselectWidget.data.validTask) {
+						firstUpcomingApptSt = apptReselectObj.reselectWidget.data.appointmentData.actualStart;
+						firstUpcomingApptEd = apptReselectObj.reselectWidget.data.appointmentData.actualEnd;
+					} else {
+						firstUpcomingApptSt = apptReselectObj.windowStart;
+						firstUpcomingApptEd = apptReselectObj.windowEnd;
+					}
+				}
+			}
+		}
+
+		if (firstUpcomingApptSt &amp;&amp; firstUpcomingApptEd) {
+			formatApptmntTime(firstUpcomingApptSt, firstUpcomingApptEd);
+			return [firstUpcomingApptSt, firstUpcomingApptEd];
+		}
+		return [];
+	}
+
+	$scope.switchTab = function(event) {
+		if (!event.target || !event.target.parentElement) {
+			return;
+		}
+		if (event.keyCode == 39) { // Right
+			if (event.target.parentElement.nextElementSibling) {
+				$timeout(function(){
+					var el = event.target.parentElement.nextElementSibling.firstElementChild;
+					if (el) {
+						el.focus();
+						el.click();
+					}
+				}, 0);
+			}
+		} else if (event.keyCode == 37) { // Left
+			if (event.target.parentElement.previousElementSibling) {
+				$timeout(function(){
+					var el = event.target.parentElement.previousElementSibling.firstElementChild;
+					if (el) {
+						el.focus();
+						el.click();
+					}
+				}, 0);
+			}
+		}
+	}
+}]]&gt;&lt;/client_script&gt;&lt;controller_as&gt;c&lt;/controller_as&gt;&lt;css&gt;$header: $gray;
+$sub-header: $gray-light;
+$border: $table-border-color;
+$panel-border-info: $alert-info-border;
+$brand-primary-darker: #165c53 !default;
+$header-bg: $navbar-default-bg;
+	.nav-tabs {
+	background-color: $header-bg;
+}
+
+.checkin {
+	width: 100%;
+	max-width: 992px;
+	margin-left: auto;
+	margin-right: auto;
+	margin-top: 32px;
+}
+
+.selectUser {
+	padding-bottom: 10px;
+}
+
+.userOnbehalf {
+	padding-top: 14px;
+	height: 36px;
+	width: 100%;
+	max-width: 336px;
+}
+
+.queue-location-header {
+  border-bottom: 1px solid $border;
+  padding-top: 14px;
+  padding-bottom: 14px;
+  padding-left: 30.5px;
+  min-height: 68px;
+
+  .queue-name {
+    font-size: 18px;
+    color: $header;
+
+    h3 {
+      font-size: 18px;
+      margin-bottom: 0;
+      margin-top: 10px;
+    }
+  }
+}
+
+.waitTimeMsg {
+  font-size: 14px;
+}
+
+.customWaitTime {
+  padding-bottom: 14px;
+}
+
+.location {
+  max-width: 992px;
+  min-height: 161px;
+  border: 1px solid $border;
+  padding-left: 30.5px;
+  padding-bottom: 25px;
+}
+
+.location-loading {
+  max-width: 992px;
+  border: 1px solid $border;
+  padding-top: 25px;
+  padding-left: 30.5px;
+  padding-bottom: 25px;
+}
+
+.main-frame {
+  border: 1px solid $border;
+  border-radius: 4px;
+  max-width: 992px;
+  width: 100%;
+  margin-bottom: 20px;
+}
+
+a.location-change {
+  padding: 10px;
+  font-size: 14px;
+  max-width: 93px;
+  height: 18px;
+  text-decoration: underline;
+}
+
+.location-picker {
+  padding-top: 10px;
+  padding-bottom: 41px;
+  max-width: 336px;
+  width: 100%;
+  height: 36px;
+}
+
+.change-loc-picker {
+  height: 36px;
+  width: 100%;
+  max-width: 336px;
+}
+
+a.cancel-location-change {
+  margin: 3px;
+  padding: 3px;
+  font-size: 14px;
+  max-width: 93px;
+  min-height: 18px;
+  text-decoration: underline;
+}
+
+.selectLocMsg {
+  word-wrap: break-word;
+  padding-top: 19px;
+  color: $header;
+  opacity: 100%;
+  font-size: 18px;
+}
+
+.submit-btn-wrapper {
+  height: 35px;
+  margin-top: 16px;
+}
+
+.section-panel {
+  margin: 30.5px;
+  max-width: 100%;
+}
+
+.form-panel {
+  margin-top: 16px;
+}
+
+.form-container {
+  padding: 8px;
+}
+
+.tab-link {
+  color: $brand-primary-darker;
+}
+
+.apptmnt-tab {
+  border: 0;
+  border-bottom: 3px solid $brand-primary-darker;
+  background-color: transparent;
+}
+
+.display-picker {
+  display: flex;
+  margin-top: 3px;
+}
+
+.default-option {
+  color: #cccccc;
+  font-size: 14px;
+}
+
+.reasons {
+  color: $sub-header;
+  font-size: 14px;
+}
+
+.form-header {
+  font-size: 18px;
+  color: $header;
+
+  h4 {
+    font-size: 18px;
+    margin-top: 0;
+    margin-bottom: 10px;
+    display: inline-block;
+  }
+}
+
+span {
+  color: $sub-header;
+}
+
+.apt-msg {
+  font-size: 14px;
+  color: $sub-header;
+}
+
+.reason-msg {
+  margin-top: 11px;
+  font-size: 14px;
+  color: $sub-header;
+}
+
+.onBehalfReason-msg {
+  padding-top: 14px;
+  margin-top: 14px;
+  font-size: 14px;
+  margin-bottom: -18px;
+  color: $sub-header;
+}
+
+.appointment-wrapper {
+  max-width: 336px;
+}
+
+.appointment-schedule {
+  margin-top: 0px !important;
+}
+
+.select-wrapper {
+  max-width: 336px;
+  height: 36px;
+}
+
+.other-wrapper {
+  height: 78px;
+  max-width: 336px;
+  resize: none;
+}
+
+.wu_header {
+  font-size: 1.4em;
+  max-width: 512px;
+}
+
+.welcome-msg {
+  word-wrap: break-word;
+  font-size: 30px;
+  color: $header;
+  width: 100%;
+}
+
+.info-msg {
+  word-wrap: break-word;
+  min-height: 45px;
+  color: $sub-header;
+  padding-bottom: 25px;
+}
+
+.search-title {
+  color: $header;
+}
+
+.locationMsg {
+  color: $sub-header;
+  size: 14px;
+  max-width: 52px;
+  height: 18px;
+}
+
+.position-msg {
+  font-size: 18px;
+  color: $header;
+}
+
+.leave-btn {
+  min-width: 118px;
+  height: 35px;
+  border: 1px solid $btn-default-border;
+  background: $btn-primary-color;
+  margin-bottom: 15px;
+}
+
+.panel-wrapper {
+  border-left: 1px solid $border;
+  border-right: 1px solid $border;
+  border-top: 1px solid $border;
+  border-bottom: 0px solid $border;
+  background-color: $header-bg;
+  min-height: 40px;
+}
+
+.search-results {
+  border: 0;
+  max-width: 992.5px;
+}
+
+.leave-msg {
+  font-size: 14px;
+  color: $sub-header;
+  text-align: center;
+}
+
+.list-wrapper {
+  padding: 8px, 8px;
+  margin-bottom: 0 !important;
+  border-top: 0px solid $border !important;
+  border-left: 1px solid $border !important;
+  border-right: 1px solid $border !important;
+  border-bottom: 1px solid $border !important;
+
+  &amp;amp;:first-child {
+    border-top: 1px solid $border !important;
+  }
+}
+
+.form-input {
+  padding-left: 8px;
+}
+
+.header {
+  color: $header;
+}
+
+.semi-bold {
+  font-weight: 600;
+}
+
+.queue-position {
+  font-size: 80px;
+  line-height: 100px;
+  font-weight: 700;
+}
+
+.serviced-banner {
+  margin-top: 65px;
+  margin-bottom: 65px;
+  padding: 0 16px;
+  text-align: center;
+}
+
+.h4 {
+  color: $header;
+}
+
+.h5 {
+  color: $sub-header;
+}
+
+.top-section {
+	display: flex;
+	flex-direction: row;
+	flex-wrap: wrap;
+
+  .queue-container {
+    margin-top: 30.5px;
+  }
+
+  .queue-section {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    grid-gap: 4px;
+
+    .username {
+      max-width: 100%;
+      word-break: break-all;
+      display: inline-block;
+    }
+
+    .currently-served {
+      min-width: 150px;
+
+      .currently-served-heading {
+        display: flex;
+        flex-direction: row;
+      }
+    }
+
+    .up-next {
+
+      .user-item {
+        display: flex;
+        flex-direction: row;
+
+        .username {
+          vertical-align: top;
+        }
+
+        .number {
+          vertical-align: top;
+          display: inline-block;
+        }
+
+        .time {
+          display: inline;
+          min-width: 80px;
+
+          .icon-calendar {
+            width: 12px;
+            margin-right: 4px;
+          }
+        }
+      }
+    }
+  }
+
+  .location-section {
+    flex-grow: 1;
+    min-width: 280px;
+    flex-basis: 40%;
+    line-height: 20px;
+    border-top: solid 1px $border;
+    margin-top: -1px;
+    box-sizing: border-box;
+
+    .location-content-landscape {
+
+      .padding-left {
+        padding-left: 32px;
+      }
+
+      .padding-bottom {
+        padding-bottom: 32px;
+      }
+
+      .padding-right {
+        padding-right: 32px;
+      }
+
+      .schedule-summary {
+        display: flex;
+        flex-direction: row;
+        flex-wrap: wrap;
+        box-sizing: border-box;
+        justify-content: start;
+
+        .image-container {
+          max-width: 360px;
+          width: 100%;
+          min-width: 296px;
+          padding-bottom: 32px;
+          flex-basis: 40%;
+
+          img {
+            width: 100%;
+          }
+        }
+      }
+
+      .schedule-info {
+        max-width: 360px;
+        min-width: 296px;
+        flex-basis: 60%;
+      }
+    }
+
+    .location-content {
+      margin: 32px;
+      max-width: 520px;
+
+      p.location-description {
+        word-wrap: break-word;
+      }
+
+      .image-container {
+        min-width: 214px;
+
+        img {
+          width: 100%;
+        }
+
+        margin: 24px auto;
+      }
+    }
+  }
+}
+
+.padding-left {
+  padding-left: 8px;
+}
+
+.padding-right {
+  padding-right: 8px;
+}
+
+.queue-header {
+  display: flex;
+  flex-direction: row;
+}
+
+.left-section {
+  flex-basis: 60%;
+  flex-grow: 1;
+  border-right: solid 1px $border;
+  margin-right: -1px;
+  max-width: 100%;
+}
+
+.left-container {
+  flex-basis: 45%;
+}
+
+.right-container {
+  flex-basis: 55%;
+  text-align: right;
+}
+
+hr {
+  border-color: $border;
+}
+
+.current-user {
+  background: $alert-info-bg;
+
+  span {
+   color: $alert-info-text;
+  }
+}
+
+.user-item {
+  padding-left: 8px;
+  padding-right: 8px;
+  line-height: 20px;
+  display: flex;
+  flex-direction: row;
+
+  .left-container {
+    width: 45%;
+    padding-right: 8px;
+    display: flex;
+    flex-direction: row;
+  }
+
+  .right-container {
+    width: 55%;
+  }
+
+  .remote-icon {
+    vertical-align: top;
+  }
+}
+
+.schedule-day {
+  margin-bottom: 2px;
+}
+
+.schedule-entry {
+  display: flex;
+
+  .day-tag {
+    flex-basis: 30%;
+    padding-right: 8px;
+  }
+
+  .schedule-tag {
+    flex-basis: 70%;
+  }
+}
+
+.panel-body {
+  p {
+    margin-bottom: 0;
+  }
+}
+
+.panel-info {
+  border-left: solid 10px $panel-border-info;
+}
+
+.close-panel {
+  position: absolute;
+  right: 16px;
+  top: 50%;
+  margin-top: -7px;
+  color: $panel-border-warning;
+  cursor: pointer;
+}
+
+.alert-info {
+  margin-bottom: 24px;
+  position: relative;
+
+  p {
+    padding-right: 26px;
+  }
+
+  .close-alert {
+    position: absolute;
+    right: 16px;
+
+    &amp;amp;:before {
+      font-size: 10px;
+    }
+
+    margin-top: -10px;
+    top: 50%;
+    cursor: pointer;
+  }
+}
+
+.reason-text {
+  padding-bottom: 10px;
+  font-size: 1.6rem;
+  word-break: break-word;
+  word-wrap: break-word;
+}
+
+.ical-link i {
+  margin-right: 3px;
+}
+
+/** CSS Overrides for appointment widget code **/
+#appt-reselect-widget {
+
+  .panel-heading {
+    display: none;
+  }
+
+  .panel {
+    box-shadow: none !important;
+    border: none !important;
+
+    .panel-body {
+      padding: 0px;
+
+      .appointment-duration {
+
+        &amp;gt; span {
+          display: flex;
+          flex-direction: column-reverse;
+          align-items: flex-start;
+          max-width: 325px;
+
+          .pull-right {
+            display: inline-block;
+            border: 1px solid $btn-default-border;
+            border-radius: 3px;
+            padding: 6px 12px;
+            margin-bottom: 16px;
+          }
+        }
+      }
+    }
+  }
+}
+
+.appt-reselect {
+  border: 1px solid $border;
+  border-radius: 0.5rem;
+  padding: 1rem;
+  margin-bottom: 1rem;
+}
+
+#appt-select-widget {
+  span.fa,
+  label {
+    display: none;
+  }
+}
+
+.userSelectedHr {
+  margin-top: 3.5rem;
+}
+
+.limit-reached-msg {
+  margin-top: 11px;
+  font-size: 13px;
+}
+    &lt;/css&gt;&lt;data_table&gt;sp_instance&lt;/data_table&gt;&lt;demo_data/&gt;&lt;description/&gt;&lt;docs/&gt;&lt;field_list/&gt;&lt;has_preview&gt;true&lt;/has_preview&gt;&lt;id&gt;online-check-in-experience&lt;/id&gt;&lt;internal&gt;false&lt;/internal&gt;&lt;link/&gt;&lt;name&gt;Online check-in experience&lt;/name&gt;&lt;option_schema&gt;[{"hint":"Maximum number of search results to display for online check-in screen","name":"max_search_results","section":"Data","default_value":"5","label":"Max search results","type":"integer"},{"hint":"Text to display in the header section for online check-in screen","name":"header","section":"Data","default_value":"","label":"Header","type":"string"},{"hint":"Text to display in the sub-header section for online check-in screen","name":"sub_header","section":"Data","default_value":"","label":"Sub-header","type":"string"},{"hint":"Message to display for the online check-in screen","name":"message","section":"Data","default_value":"","label":"Message","type":"string"}]&lt;/option_schema&gt;&lt;public&gt;false&lt;/public&gt;&lt;roles/&gt;&lt;script&gt;&lt;![CDATA[(function() {
+	var m = data.msgs = {};
+	var userId, userIssue, userIssueId;
+	var otherIssue = "";
+	var queueName = '';
+
+	//Configurable widget options for banner messages
+	options.headerMsg = options.header ? options.header : gs.getMessage("Welcome to Walk-up Experience");
+	options.subHeaderMsg = options.sub_header ? options.sub_header : gs.getMessage("Need service? Select a location and reason to get assistance");
+	options.message = options.message ? options.message : gs.getMessage("Select a tech lounge below to get started");
+
+	m.aboutLocation = gs.getMessage('About this location');
+	m.agreeModalMsg = gs.getMessage('I still want to leave this queue');
+	m.agreeSwitchModalMsg = gs.getMessage('I still want to join this queue');
+	m.cancelMsg = gs.getMessage('Cancel');
+	m.cancelModalMsg = gs.getMessage('Nevermind, return to main screen');
+	m.stayInQueueMsg = gs.getMessage('I want to stay in this queue');
+	m.stayInOtherQueueMsg = gs.getMessage('I want to stay in the other queue');
+	m.catalogRequestMsg = gs.getMessage('Related content that may help with your issue');
+	m.changeLocationMsg = gs.getMessage('Change location');
+	m.closed = gs.getMessage('closed');
+	m.currentAway = gs.getMessage('Currently away');
+	m.currentClosed = gs.getMessage('Currently closed');
+	m.currentServiced = gs.getMessage('Now serving');
+	m.agent = gs.getMessage('Agent');
+	m.kiosk = gs.getMessage('Kiosk');
+	m.dialogCancel = gs.getMessage('Cancel');
+	m.dialogOk = gs.getMessage('Ok');
+	m.differentQueueHeaderMsg = gs.getMessage('You are present in a different queue.');
+	m.differentQueueInfoMsg = gs.getMessage('Are you sure you want to remove yourself from the other queue and join this queue?');
+	m.disagreeMsg = gs.getMessage('No');
+	m.employeeGreeting = gs.getMessage('What is your reason for visiting?');
+	m.aptQuestion = gs.getMessage('Who are you scheduling an appointment for?');
+	m.onbehalfReasonMsg = gs.getMessage('What is the reason for visiting?');
+	m.emptyQueueMsg = gs.getMessage('The queue is currently empty');
+	m.errorMsg = gs.getMessage('Sorry, looks like something went wrong. Please check the logs.');
+	m.issueMsg = gs.getMessage('Select a reason for your visit');
+	m.leaveQueueBtn = gs.getMessage('Leave queue');
+	m.leaveQueueHeaderMsg = gs.getMessage('Are you sure you want to leave the queue?');
+	m.leaveQueueInfoMsg = gs.getMessage('You will lose your place in line.');
+	m.locationMsg = gs.getMessage('Location');
+	m.loungeHours = gs.getMessage("This week's hours of operation:");
+	m.nowServiced = gs.getMessage('A technician is ready to assist you');
+	m.otherfieldMsg = gs.getMessage('Short Description');
+	m.queueInvite = gs.getMessage('Join the queue');
+	m.queuePosition = gs.getMessage('Your queue position');
+	m.queueStatus = gs.getMessage('Queue status');
+	m.submitMsg = gs.getMessage('Check in');
+	m.textAreaLabel = gs.getMessage('Other');
+	m.checkInTime = gs.getMessage('Check-in Time');
+	m.upNext = gs.getMessage('Up next');
+	m.userUnknown = gs.getMessage('Unknown');
+	m.bookAppointment = gs.getMessage('Schedule an appointment');
+	m.scheduleAppointment = gs.getMessage('Schedule appointment');
+	m.scheduleAppointmentSuccess = gs.getMessage('You have successfully scheduled an appointment');
+	m.scheduleAppointmentError = gs.getMessage('Unable to schedule an appointment');
+	m.rescheduleYourAppointment = gs.getMessage('Click to reschedule your appointment');
+	m.iCalLink = gs.getMessage('Add to iCalendar');
+	m.aptOption1 = gs.getMessage('Myself');
+	m.aptOption2 = gs.getMessage('On behalf of someone else');
+	m.selectUserMsg = gs.getMessage('Select an employee');
+	m.geoLocMsg = gs.getMessage('Finding location...');
+	m.geoLocFailMsg = gs.getMessage("Could not find your location. Please select a location below.");
+	m.upcomingAppointmentMsg = gs.getMessage('You have an upcoming appointment scheduled for {0}');
+	m.ariaLabelAppointmentMsg = gs.getMessage('You have an upcoming appointment on {0}');
+	m.estimatedWaitMsg = gs.getMessage('The current estimated wait time is {0} min');
+	m.yourEstimatedWaitMsg = gs.getMessage('Your estimated wait time is {0} min');
+	m.inLineMsg = gs.getMessage('You are #{0} in line and will be assisted soon.');
+	m.headOverMsg = gs.getMessage('Please head over to the walk-up location if you are not already there.');
+	m.yourUpcomingAppointments = gs.getMessage('Your upcoming appointments');
+	m.maxApptsReached = gs.getMessage('You have reached maximum number of appointments at this location. Cannot book another appointment');
+	m.contactTypeLabel = gs.getMessage('Appointment type');
+	m.moreInformation =gs.getMessage('More information');
+	m.moreInformationForContactType =gs.getMessage('More information for appointment type');
+	m.allowsRemoteOnly = gs.getMessage('This location accepts only remote appointments');
+	m.allowsInPersonOnly = gs.getMessage('This location accepts only in-person appointments');
+
+	var u = data.user = {};
+	u.employee = 'employee';
+
+	var a = data.userAction = {};
+	a.getConfig = 'GET_CONFIG';
+	a.getLocation = 'GET_LOCATION';
+	a.fetchWeekSchedule = 'GET_SCHEDULE_SPAN';
+	a.getCTXSearchResults = "CTX_SEARCH";
+	a.fetchWaitTime = 'FETCH_WAIT_TIME';
+	a.getRescheduleWidgets = 'GET_RESCHEDULE_WIDGETS';
+
+
+	var CONSTANTS = sn_walkup.WalkUpConstants;
+	//Define variables that are used in GlideRecord query here
+	var NEW = 'new';
+	var WORK_IN_PROGRESS = 'work_in_progress';
+	var CLOSED_ABANDONED = 'closed_abandoned';
+	var QUEUE_TABLE ='wu_location_queue';
+	var INTERACTION_TABLE = 'interaction';
+	var USER_TABLE = 'sys_user';
+	var LOCATION = 'cmn_location';
+	var ATTACHMENT_TABLE = 'sys_attachment';
+	var WALKUP_TYPE = 'walkup';
+
+	//InteractionFacade created as part of the script include will be used to create interactions as well as creating wu_context
+	var facade = new sn_walkup.ExtPointUtil().loadExtension("InteractionFacade");
+	var WalkUpAPI = new sn_walkup.ExtPointUtil().loadExtension("WalkUpAPI");
+	var WalkUpUtil = new sn_walkup.ExtPointUtil().loadExtension("WalkUpUtil");
+	var WalkUpQueue = new sn_walkup.ExtPointUtil().loadExtension("WalkUpQueue");
+	var WalkUpScheduleUtil = new sn_walkup.ExtPointUtil().loadExtension("WalkUpScheduleUtil");
+	var WalkUpGeoLocation = new sn_walkup.WalkUpGeoLocation();
+	var AppointmentFacade = new sn_walkup.ExtPointUtil().loadExtension("AppointmentFacade");
+
+	var is_online_checkin = true;
+	var queueId = $sp.getParameter('location_id');
+
+	//If location_id is present in the URL, get the corresponding queue name to display.
+	if (queueId) {
+		data.queue_name = WalkUpUtil.getQueueName(queueId);
+		data.locationTimeZone = WalkUpUtil.fetchLocationTimeZone(queueId);
+		data.queue_location_id = facade.getQueueLocation(queueId);
+		data.queueCount = getActiveQueueCount();
+	}
+
+	function getActiveQueueCount() {
+		var grQueue = new GlideRecord(CONSTANTS.LOCATION_QUEUE_TABLE);
+		grQueue.addActiveQuery();
+		grQueue.query();
+		return grQueue.getRowCount();
+	}
+
+	if (input) {
+		handleInput();
+	}
+
+	function handleInput() {
+		userId = gs.getUserID();
+		var config = WalkUpUtil.fetchQueueConfig(queueId);
+
+		if (input.action === a.fetchWeekSchedule) {
+			var spanRange = input.spanRange;
+			var locationTz = input.locationTz;
+			data.weekSchedule = WalkUpScheduleUtil.fetchScheduleSpan(queueId, spanRange, locationTz);
+		}
+
+
+		if (input.action === a.fetchWaitTime) {
+			data.waitTime = WalkUpUtil.getOnlineWaitTime(input.location, input.usersPosition);
+			return;
+		}
+
+
+		if (input.action === a.getConfig) {
+			data.positionNotification = config.notificationThreshold;
+			data.reasonList = WalkUpUtil.fetchReasonConfig(queueId);
+			data.queue_threshold = config.notificationThreshold;
+			data.enableCheckIn = config.enableOnlineCheckIn;
+			data.closedMessage = config.closedMessage;
+			data.awayMessage = config.awayMessage;
+			data.lastCheckIn = config.lastCheckIn;
+			data.phoneNumber = config.phoneNumber;
+			data.recordProducer = config.recordProducer;
+			data.isApptmntEnabled = config.isApptmntEnabled;
+			data.isApptOnBehalfEnabled = config.isApptOnBehalfEnabled;
+			data.showWaitTime = (config.showWaitTime === '1');
+			data.location = getLocationDetails(queueId);
+			data.locationTimeZone = WalkUpUtil.fetchLocationTimeZone(queueId);
+			data.noteScheduleMsg = gs.getMessage('Check-ins will end {0} minutes before closing time.', data.lastCheckIn);
+			data.cmnLocationId = config.locationId;
+			data.currentUser = gs.getUserID();
+			data.catalogID = config.appointmentCatalogId;
+			data.maxNumApptsUser = config.maxNumApptsUser;
+			data.enableKiosk = config.enableKiosk;
+			data.showKiosk = config.showKiosk;
+			data.displayTechnician = config.displayTechnician;
+			data.contactTypesForAppointment = config.contactTypesForAppointment;
+
+			if (data.catalogID) {
+				data.currentUser = gs.getUserID();
+				data.appointmentSelect = getApptSelectWidget(data.catalogID, config.locationId, data.currentUser);
+
+				var apptmts = AppointmentFacade.fetchTaskRecords(data.currentUser, queueId);
+				setApptmntReselectStateObjs(apptmts, data.catalogID);
+
+				data.userOnBehalfEligibility = WalkUpUtil.checkEligibility(gs.getUser(), queueId);
+				data.hasAppointmentBooking = true;
+			} else {
+				data.hasAppointmentBooking = false;
+			}
+
+			return;
+		}
+
+		if (input.action === a.getCTXSearchResults) {
+			data.items = getSearchResults(input.searchText);
+		}
+
+		if (input.action === a.getRescheduleWidgets) {
+			var catalogID = WalkUpUtil.fetchCatalogID(queueId);
+			if (catalogID) {
+				var user = "";
+				if (input.onBehalf)
+					user = input.onbehalfUserId;
+				else {
+					if (!data.currentUser)
+						data.currentUser = gs.getUserID();
+					user = data.currentUser;
+				}
+
+				data.appointmentSelect = getApptSelectWidget(catalogID, config.locationId, user);
+
+				var existingAppts = AppointmentFacade.fetchTaskRecords(user, queueId);
+				setApptmntReselectStateObjs(existingAppts, catalogID);
+
+				data.hasAppointmentBooking = true;
+			} else {
+				data.hasAppointmentBooking = false;
+			}
+			return;
+		}
+
+		if (input.selectedIssueTextEntry) {
+			otherIssue = input.checkInSearchText;
+		}
+
+		userIssueId = input.selectedIssueId;
+
+		/* On confirmation from user -
+			 1. If user confirms to leave the queue, mark current record as closed_abandoned.
+			 2. If user is present in a different queue and confirms to get in the current queue, mark previous record as closed_abandoned
+			 and open a new interaction for the user.
+		*/
+		if (input.agree) {
+
+			var gr = new GlideRecord(CONSTANTS.INTERACTION_TABLE);
+			if (gr.isValid()) {
+				gr.addActiveQuery();
+				gr.addQuery('type', WALKUP_TYPE);
+				gr.addQuery('opened_for', userId);
+				gr.addQuery('state', NEW)
+					.addOrCondition('state', WORK_IN_PROGRESS);
+				gr.query();
+
+				while (gr.next()) {
+					var parsedCTX = WalkUpUtil.parseContext(gr);
+
+					// Only set to closed abandoned if it's not an appointment
+					if (!parsedCTX.is_appointment) {
+						gr.setValue('state', CONSTANTS.INTERACTION_STATES.CLOSED_ABANDONED);
+						gr.update();
+					}
+				}
+			}
+			if (input.isPresentInDiffQueue)
+				facade.createEmpInteraction(userId, queueId, userIssueId, otherIssue, is_online_checkin);
+		}
+
+		if (input.action === a.getLocation) {
+			data.geoCoords = {
+				latitude: input.lat,
+				longitude: input.lon
+			}
+
+			//Get the location closest to user.
+			try {
+				var closestLoc = WalkUpGeoLocation.getClosestWalkUpLocation(null, data.geoCoords);
+				data.closest_location_id = closestLoc.locationId;
+			} catch(err) {
+				data.error = true;
+				gs.error('Online walk-up widget - Error occured while computing closest walk-up location.' + err);
+			}
+		}
+		else if (input.action === u.employee)
+			determineCheckInStatus(userId, queueId, userIssueId, otherIssue, is_online_checkin);
+	}
+
+	function determineCheckInStatus(userId, queueId, userIssueId, otherIssue, isOnlineCheckIn) {
+		try {
+			var interactionGR1 = new GlideRecord(CONSTANTS.WU_IXN_CTX_TABLE);
+
+			if (!interactionGR1.isValid()) {
+				return false;
+			}
+
+			interactionGR1.addActiveQuery();
+			interactionGR1.addQuery('i_type', WALKUP_TYPE);
+			interactionGR1.addQuery('i_location', facade.getQueueLocation(queueId));
+			interactionGR1.addQuery('i_state', NEW).addOrCondition('i_state', WORK_IN_PROGRESS);
+			interactionGR1.addQuery('i_opened_for', userId);
+			interactionGR1.addQuery('wc_is_appointment', false);
+			interactionGR1.query();
+
+			// Check if the user is already in the current queue
+			while(interactionGR1.next()) {
+				var reason = interactionGR1.wc_reason;
+				var reasonDescription = interactionGR1.wc_reason_description;
+
+				data.userPresent = true;
+
+				if (reasonDescription) {
+					data.items = getSearchResults(reasonDescription);
+					data.showResults = true;
+				}
+				else if (reason) {
+					data.items = getSearchResults(reason);
+					data.showResults = true;
+				}
+
+				return true;
+			}
+
+			// At this point the user is not in the current queue
+			interactionStats(queueId, input.queue_threshold);
+
+			// Check if the user exists in the current queue or in a different queue
+			var gr2 = new GlideRecord(CONSTANTS.WU_IXN_CTX_TABLE);
+
+			if (!gr2.isValid()) {
+				return false;
+			}
+
+			gr2.addActiveQuery();
+			gr2.addQuery('i_type', WALKUP_TYPE);
+			gr2.addQuery('i_state', NEW).addOrCondition('i_state', WORK_IN_PROGRESS);
+			gr2.addQuery('wc_is_appointment', false);
+			gr2.addQuery('i_opened_for', userId);
+			gr2.query();
+
+			if (gr2.next()) {
+				var location = gr2.getValue('i_location');
+				if (location === facade.getQueueLocation(queueId)) {
+					data.recordFound = true;
+				}
+				else if (location !== facade.getQueueLocation(queueId)) {
+					data.isPresentInDiffQueue = true;
+					var duplicateQueueId = WalkUpUtil.getQueueFromLocation(gr2.getValue('i_location'));
+					m.differentQueueInfoMsg = gs.getMessage('Are you sure you want to remove yourself from the {0} queue and join this queue?', [WalkUpUtil.getQueueName(duplicateQueueId)]);
+				}
+			}
+			else {
+				data.showQueuePosition = true;
+				data.newInteraction = true;
+
+				if (userIssueId) {
+					facade.createEmpInteraction(userId, queueId, userIssueId, otherIssue, isOnlineCheckIn);
+				}
+			}
+		}
+		catch (e) {
+			data.error = true;
+			gs.error('Online walk-up widget - Error occured.' + e);
+		}
+	}
+
+	function getLocationDetails(locationId) {
+		var location = {};
+		var locationRecord = new GlideRecord(CONSTANTS.LOCATION_QUEUE_TABLE);
+		locationRecord.get(locationId);
+
+		$sp.getRecordValues(location, locationRecord, 'name, description, location_image, closed_message, away_message, enable_online_checkin, max_search_results');
+
+		// Ensure that image still exist in the sys_attachment table.
+		if (!WalkUpQueue.doesImageExist(location.location_image))
+			location.location_image = null;
+
+		return location;
+	}
+
+	function getSearchResults(keywords) {
+		/* Perform contextual search only if there is search config defined in
+			 wu_location_queue.
+		 */
+		try {
+			var util = new sn_walkup.ExtPointUtil().loadExtension("WalkUpUtil");
+			var config = util.fetchQueueConfig(queueId);
+			data.search_config = config.searchConfig;
+			data.max_results = config.maxSearchResults;
+
+			//Show contextual search results only when there is a config and number of results is not 0.
+			if (data.search_config &amp;&amp; data.max_results!== '0') {
+
+				var payload = {
+					context :  data.search_config,
+					query : {
+						freetext: keywords
+					},
+					searchSource: 'sp_widget'
+				};
+
+				var results = [];
+				var request = new global.cxs_SearchAPI();
+				var response = request.search(payload);
+
+				//Perform additional computation only if relevant results are returned.
+				if (response.results.length &gt; 0) {
+					for (var i in  response.results) {
+						if (response.results[i].related_links) {
+							var sp_link = JSON.stringify(response.results[i].related_links[0].sp_link).replace(/['"]+/g, '');
+							item = {
+								link : $sp.portalRecord.url_suffix+sp_link,
+								short_description:response.results[i].title,
+								link_source:response.results[i].meta.source
+							}
+						} else {
+							item = {
+								short_description:response.results[i].title,
+								link : response.results[i].link,
+								link_source:response.results[i].meta.source
+							}
+						}
+						results.push(item);
+					}
+
+				}
+				if (response.results.length) {
+					data.resultsFound = true;
+				} else {
+					data.resultsFound = false;
+				}
+
+				return results;
+
+			}
+		} catch (err) {
+			data.error = true;
+			gs.error('Online walk-up widget - Error occured while fetching contextual search results.' + err);
+		}
+	}
+
+	function interactionStats (queueId, queue_threshold) {
+		var gr1 = new GlideRecord("interaction");
+		if (gr1.isValid()) {
+			gr1.addActiveQuery();
+			gr1.addQuery('state', NEW);
+			gr1.addQuery('location', facade.getQueueLocation(queueId));
+			gr1.addQuery('type', WALKUP_TYPE);
+			gr1.query();
+			data.currentRec = gr1.getRowCount() + 1 ;
+			if (gr1.next()) {
+				if (data.currentRec &gt; Math.abs(queue_threshold)) {
+					data.specificNotification = true;
+				}
+			}
+		}
+	}
+
+	function getIssueLabel(choiceValue, choiceList) {
+		for (var i = 0, len = choiceList.length; i &lt; len; i++) {
+			if (choiceList[i].value === choiceValue ) {
+				return choiceList[i].label;
+			}
+		}
+	}
+
+	/**
+	 * Set the variables to the state of the appointment task
+	 *
+	 * @param {Object} apptmnt
+	 * @param {string} catalogID
+	 */
+	function setApptmntReselectState(apptmnt, catalogID) {
+		var apptmntReselectObj = null;
+		if (apptmnt.isValid) {
+			apptmntReselectObj = {};
+			apptmntReselectObj.reselectWidget = getReselectWidget(apptmnt.sysId, catalogID);
+			apptmntReselectObj.iCalAttachment = WalkUpUtil.getiCalAttachment(apptmnt.sysId);
+			apptmntReselectObj.reasonText = apptmnt.description;
+			apptmntReselectObj.state = apptmnt.state;
+			apptmntReselectObj.windowStart = apptmnt.windowStart;
+			apptmntReselectObj.windowEnd = apptmnt.windowEnd;
+			apptmntReselectObj.contactType = apptmnt.contactType;
+		}
+		return apptmntReselectObj;
+	}
+
+	/**
+	 * Set the variables to the state of the appointment tasks
+	 *
+	 * @param {Object} apptmnts
+	 * @param {string} catalogID
+	 */
+	function setApptmntReselectStateObjs(apptmnts, catalogID) {
+		data.appointmentReselectObjs = [];
+
+		apptmnts.forEach(function(apptmnt) {
+			var apptmntReselect = setApptmntReselectState(apptmnt, catalogID);
+			if (!gs.nil(apptmntReselect))
+				data.appointmentReselectObjs.push(apptmntReselect);
+		});
+	}
+
+	/**
+	 * Returns the appointment booking widget
+	 *
+	 * @param {Object} apptmnt that contains information to get the reselect widget
+	 * @returns the service portal appointment booking reselect widget or null
+	 */
+	function getReselectWidget(apptmntID, catalogID) {
+		if (apptmntID &amp;&amp; catalogID) {
+			return $sp.getWidget('sn-appointment-booking-reselect', {
+				catalog_item: catalogID,
+				table: "wu_appointment",
+				task: apptmntID
+			});
+		}
+		return null;
+	}
+
+	/**
+	 * Fetch the widget that allows users to create select a time slot for an appointment
+	 *
+	 * @param {string} catalogID - sys_id of the record producer associated with this appointment booking
+	 * @param {string} locationID - sys_id of the cmn_location
+	 * @param {string} userID - sys_id of sys_user
+	 */
+	function getApptSelectWidget(catalogID, locationID, userID) {
+		if (catalogID) {
+			return $sp.getWidget('sn-appointment-booking-select', {
+				catalog_item: catalogID,
+				location: locationID,
+				opened_for: userID
+			});
+		}
+		return null;
+	}
+})();]]&gt;&lt;/script&gt;&lt;servicenow&gt;true&lt;/servicenow&gt;&lt;sys_class_name&gt;sp_widget&lt;/sys_class_name&gt;&lt;sys_created_by&gt;daryljohn.rodrigues&lt;/sys_created_by&gt;&lt;sys_created_on&gt;2018-01-26 18:53:36&lt;/sys_created_on&gt;&lt;sys_customer_update&gt;false&lt;/sys_customer_update&gt;&lt;sys_id&gt;f84cfc133b7303001d132c2b54efc476&lt;/sys_id&gt;&lt;sys_mod_count&gt;3784&lt;/sys_mod_count&gt;&lt;sys_name&gt;Online check-in experience&lt;/sys_name&gt;&lt;sys_package display_value="Walk-up Experience" source="sn_walkup"&gt;1da803b9b3b10300f686a72256a8dcbc&lt;/sys_package&gt;&lt;sys_policy/&gt;&lt;sys_replace_on_upgrade&gt;false&lt;/sys_replace_on_upgrade&gt;&lt;sys_scope display_value="Walk-up Experience"&gt;1da803b9b3b10300f686a72256a8dcbc&lt;/sys_scope&gt;&lt;sys_update_name&gt;sp_widget_f84cfc133b7303001d132c2b54efc476&lt;/sys_update_name&gt;&lt;sys_updated_by&gt;admin&lt;/sys_updated_by&gt;&lt;sys_updated_on&gt;2021-12-08 20:22:10&lt;/sys_updated_on&gt;&lt;template&gt;&lt;![CDATA[&lt;div class="checkin"&gt;
+  &lt;!--Schedule widget --&gt;
+  &lt;div ng-hide="true"&gt;
+    &lt;sp-widget widget="c.data.scheduleWidget"&gt;&lt;/sp-widget&gt;
+  &lt;/div&gt;
+  &lt;div&gt;
+    &lt;h2 class="welcome-msg h1"&gt;{{c.options.headerMsg}}&lt;/h2&gt;
+    &lt;p class="info-msg"&gt;{{c.options.subHeaderMsg}}&lt;/p&gt;
+  &lt;/div&gt;
+  &lt;div class="location" ng-if="c.data.showPicker &amp;&amp; !c.data.showQueuePosition"&gt;
+    &lt;p class="selectLocMsg"&gt;{{c.options.message}}&lt;/p&gt;
+    &lt;label for="location-dropdown" class="locationMsg"&gt;{{data.msgs.locationMsg}}&lt;/label&gt;
+    &lt;sn-record-picker class="location-picker"
+                      id="location-dropdown"
+                      field="c.data.locId"
+                      on-change="c.setLocation(val)"
+                      table="'wu_location_queue'"
+                      display-field="'name'"
+                      placeholder="${Select a location}"
+                      value-field="'sys_id'"
+                      search-fields="'name'"
+                      page-size="100"
+                      default-query="'active=true^access_type!=external_users'"&gt;
+    &lt;/sn-record-picker&gt;
+  &lt;/div&gt;
+
+  &lt;div class="location-loading" ng-if="c.data.geoLocating"&gt;
+    {{data.msgs.geoLocMsg}}
+  &lt;/div&gt;
+
+  &lt;!--Checkin, queue and location goes here--&gt;
+  &lt;div ng-show="!c.isLoading(c.data.scheduleWidget.data.schedule, c.data.locationId, c.waitingList)" class="main-frame" ng-if="c.data.locationId"&gt;
+    &lt;!-- Display queue name and give user ability to change the location --&gt;
+    &lt;div class="queue-location-header"&gt;
+      &lt;div class="queue-name" ng-if="c.data.showQueueName"&gt;
+        &lt;h3&gt; {{c.location.name}}
+          &lt;a class="location-change" ng-click="c.showLocPicker()" ng-if="c.data.queueCount&gt;1" href="" role="button"&gt;{{data.msgs.changeLocationMsg}}&lt;/a&gt;
+        &lt;/h3&gt;
+      &lt;/div&gt;
+      &lt;div class="display-picker" ng-if="c.data.showLocPicker"&gt;
+        &lt;label hidden for="location-dropdown"&gt;{{data.msgs.locationMsg}}&lt;/label&gt;
+        &lt;sn-record-picker class="change-loc-picker"
+                          id="location-dropdown"
+                          field="c.data.locId"
+                          on-change="c.setLocation(val)"
+                          table="'wu_location_queue'"
+                          display-field="'name'"
+                          placeholder="${Select a location}"
+                          value-field="'sys_id'"
+                          search-fields="'name'"
+                          page-size="100"
+                          default-query="'active=true^access_type!=external_users'"&gt;
+        &lt;/sn-record-picker&gt;
+        &lt;a class="cancel-location-change" ng-click="c.showQueueName()" href="" role="button"&gt;{{data.msgs.cancelMsg}}&lt;/a&gt;
+      &lt;/div&gt;
+    &lt;/div&gt;
+
+    &lt;!--Employee Check in code--&gt;
+    &lt;div class="top-section"&gt;
+      &lt;div class="left-section" ng-if="c.data.enableOnlineCheckIn || c.data.hasAppointmentBooking"&gt;
+        &lt;ul class="nav nav-tabs" role="tablist"&gt;
+          &lt;li class="item" ng-if="c.data.enableOnlineCheckIn" role="presentation"&gt;
+            &lt;a ng-click="c.toggleCheckInPanel()" role="tab" ng-class="{'apptmnt-tab': c.checkInPanel}" href="javascript:void(0)" class="tab-link" ng-keydown="switchTab($event)"&gt;
+              {{data.msgs.queueInvite}}
+            &lt;/a&gt;
+          &lt;/li&gt;
+          &lt;li class="item" ng-if="c.data.hasAppointmentBooking" role="presentation"&gt;
+            &lt;a ng-click="c.toggleAppointmentPanel()" role="tab" ng-class="{'apptmnt-tab': !c.checkInPanel}" href="javascript:void(0)" class="tab-link" ng-keydown="switchTab($event)"&gt;
+              {{data.msgs.bookAppointment}}
+            &lt;/a&gt;
+          &lt;/li&gt;
+        &lt;/ul&gt;
+
+        &lt;div class="section-panel"&gt;
+          &lt;div class="form-panel"&gt;
+
+            &lt;!-- Check-in / Appointment Panel --&gt;
+            &lt;div ng-show="c.checkInPanel &amp;&amp; c.data.enableOnlineCheckIn"&gt;
+              &lt;div class="form-container"&gt;
+
+                &lt;div ng-if="c.data.hasAppointmentBooking &amp;&amp; c.data.userHasAppointment &amp;&amp; c.showAppointmentAlert" class="alert alert-info"&gt;
+                  &lt;p ng-attr-aria-label="{{c.ariaLabelApptmntMessage}}"&gt;
+                    {{c.apptmntMessage}}
+                  &lt;/p&gt;
+                  &lt;a class="close-alert icon-cross" ng-click="c.closeAppointmentAlert()" aria-label="${Close appointment alert}" href="javascript:void(0)"&gt;&lt;/a&gt;
+                &lt;/div&gt;
+
+                &lt;div ng-if="(!c.waitingList.userPosition &amp;&amp; !c.isUserServiced)"&gt;
+                  &lt;div class="wu_header"&gt;
+                    &lt;div class="form-header"&gt;
+                      &lt;h4&gt;
+                        {{data.msgs.queueInvite}}
+                      &lt;/h4&gt;
+                      &lt;span ng-if="c.isAway(c.data.scheduleWidget.data.schedule)"&gt;({{data.msgs.currentAway}})&lt;/span&gt;
+                      &lt;span ng-if="c.isClosed(c.data.scheduleWidget.data.schedule)"&gt;({{data.msgs.currentClosed}})&lt;/span&gt;
+                      &lt;div class="waitTimeMsg" ng-if="c.data.showWaitTime &amp;&amp; !c.isUserServiced &amp;&amp; !c.isClosed(c.data.scheduleWidget.data.schedule)"&gt;
+                        {{c.waitTimeMessage}}
+                      &lt;/div&gt;
+                    &lt;/div&gt;
+
+                    &lt;p ng-if="c.displayCheckIn(c.data.scheduleWidget.data.schedule)" class="reason-msg"&gt;{{data.msgs.employeeGreeting}}&lt;/p&gt;
+                  &lt;/div&gt;
+                  &lt;!--End of reason invite message --&gt;
+
+                  &lt;!-- MSG directive --&gt;
+                  &lt;online-schedule-message message="c.data.scheduleMessage"
+                                           schedule="c.data.scheduleWidget.data.schedule"
+                                           phone-number="c.data.phoneNumber"
+                                           record-producer="c.data.recordProducer"&gt;
+                  &lt;/online-schedule-message&gt;
+
+                  &lt;!-- reason drop down plus other text-area --&gt;
+                  &lt;div ng-if="c.displayCheckIn(c.data.scheduleWidget.data.schedule)"&gt;
+                    &lt;reason-for-visit-select issue-choices="c.data.issueChoices"
+                                             placeholder="data.msgs.issueMsg"
+                                             get-search-results="c.getCheckInCTXSearchResults(searchText)"
+                                             select-reason="c.onReasonSelect(reason)"&gt;
+                    &lt;/reason-for-visit-select&gt;
+
+                    &lt;div class="wu-submit"&gt;
+                      &lt;button type="button" ng-disabled="c.empCheckinBtnDisabled()" class="btn btn-primary submit-btn-wrapper" ng-click="c.submitEmployeeRequest()"&gt;
+                        {{data.msgs.submitMsg}}
+                      &lt;/button&gt;
+                    &lt;/div&gt;
+                  &lt;/div&gt;
+                &lt;/div&gt;
+
+
+                &lt;!--Position in the queue --&gt;
+                &lt;div ng-if="c.waitingList.userPosition || c.isUserServiced"&gt;
+                  &lt;p class="position-msg"&gt; {{data.msgs.queuePosition}} &lt;/p&gt;
+                  &lt;!-- Message directive --&gt;
+                  &lt;online-schedule-message message="c.data.scheduleMessage"
+                                           schedule="c.data.scheduleWidget.data.schedule"
+                                           phone-number="c.data.phoneNumber"
+                                           record-producer="c.data.recordProducer"&gt;
+                  &lt;/online-schedule-message&gt;
+                  &lt;div ng-if="c.waitingList.userPosition"&gt;
+                    &lt;h2 class="queue-position padding-left"&gt;
+                      #{{c.waitingList.userPosition}}
+                    &lt;/h2&gt;
+                  &lt;/div&gt;
+
+                  &lt;div class="customWaitTime waitTimeMsg" ng-if="c.data.showWaitTime &amp;&amp; !c.isUserServiced"&gt;
+                    {{c.yourWaitTimeMessage}}
+                  &lt;/div&gt;
+
+                  &lt;div ng-if="!c.isUserServiced" class="wu_leave_btn"&gt;
+                    &lt;button type="button" class="btn leave-btn" ng-click="c.leaveQueue()"&gt;
+                      &lt;p class="leave-msg"&gt;{{data.msgs.leaveQueueBtn}}&lt;/p&gt;
+                    &lt;/button&gt;
+                  &lt;/div&gt;
+                &lt;/div&gt;
+                &lt;h2 class="h3 semi-bold serviced-banner" ng-if="c.isUserServiced"&gt;
+                  {{data.msgs.nowServiced}}
+                &lt;/h2&gt;
+
+              &lt;/div&gt;
+              &lt;div ng-include="'queueTemplate'"&gt;&lt;/div&gt;
+            &lt;/div&gt;
+          &lt;/div&gt;
+          &lt;!-- END of Check-in Panel --&gt;
+
+          &lt;!-- Appointment panel --&gt;
+          &lt;div class="form-container" ng-show="!c.checkInPanel || !c.data.enableOnlineCheckIn" ng-if="c.data.hasAppointmentBooking"&gt;
+
+            &lt;div class="apt-msg" ng-show="c.data.showOnBehalfOption"&gt;
+              &lt;p&gt;{{c.data.msgs.aptQuestion}}&lt;/p&gt;
+              &lt;label class="radio-inline"&gt;&lt;input type="radio" ng-model="appt_for" name="appt_config" value="for_me" ng-click="c.setOnBehalf(false);"/&gt;{{c.data.msgs.aptOption1}}&lt;/label&gt;
+              &lt;label class="radio-inline"&gt;&lt;input type="radio"  ng-model="appt_for"  name="appt_config" value="on_behalf" ng-click="c.setOnBehalf(true);"/&gt;{{c.data.msgs.aptOption2}}&lt;/label&gt;
+            &lt;/div&gt;
+
+            &lt;div class="userOnbehalf selectUser" ng-if="appt_for === 'on_behalf'"&gt;
+              &lt;sn-record-picker name="name-dropdown"
+                                on-change="c.userSelected(val)"
+                                id="name-dropdown"
+                                field="c.data.userName"
+                                table="'sys_user'"
+                                display-field="'name'"
+                                placeholder="{{c.data.msgs.selectUserMsg}}"
+                                value-field="'sys_id'"
+                                search-fields="'name,email'"
+                                display-fields="'email'"
+                                page-size="100"
+                                default-query="'active=true'"&gt;
+              &lt;/sn-record-picker&gt;
+            &lt;/div&gt;
+
+            &lt;div ng-if="!c.isLoadingAppointments"&gt;
+              &lt;hr ng-if="c.isUserSelected || (c.data.showOnBehalfOption &amp;&amp; appt_for === 'for_me')" class="userSelectedHr"/&gt;
+              &lt;walk-up-appointment appointment-reselect-objs="c.data.appointmentReselectObjs"
+                                   appointment-select="c.data.appointmentSelect"
+                                   max-num-appts-user="c.data.maxNumApptsUser"
+                                   button-msg="c.data.msgs.scheduleAppointment"
+                                   reason-msg="c.data.reasonMsg"
+                                   reschedule-msg="c.data.rescheduleMsg"
+                                   header-msg="c.data.msgs.bookAppointment"
+                                   i-cal-msg="c.data.msgs.iCalLink"
+                                   is-reason-selected="c.isApptmntReasonSelected"
+                                   create-appointment="c.createAppointment(snAppointment, callback, onBehalf)"
+                                   refresh-reselect-widgets="c.refreshReselectWidgets()"
+                                   on-behalf="c.data.onBehalf"
+                                   is-user-selected="c.isUserSelected"
+                                   upcoming-appointments-heading="c.data.upcomingAppointmentsHeading"
+                                   max-appts-reached="c.data.msgs.maxApptsReached"&gt;
+
+                &lt;reason-for-visit-select issue-choices="c.data.issueChoices"
+                                         placeholder="data.msgs.issueMsg"
+                                         get-search-results="c.getApptmntCTXSearchResults(searchText)"
+                                         select-reason="c.onApptmntReasonSelect(reason)"&gt;
+                &lt;/reason-for-visit-select&gt;
+                &lt;wu-contact-type&gt;
+                  &lt;div class="m-t"&gt;
+                    &lt;label for="appointmentContactType"&gt;
+                      {{::data.msgs.contactTypeLabel}}
+                    &lt;/label&gt;
+                    &lt;span
+                          role="button"
+                          data-toggle="tooltip"
+                          data-placement="right"
+                          tabindex= "0"
+                          ng-click="showHelpForAppointmentContactType = !showHelpForAppointmentContactType"
+                          class="fa fa-question-circle"
+                          title="{{::data.msgs.moreInformation}}"
+                          aria-label="{{::data.msgs.moreInformationForContactType}}"&gt;
+                    &lt;/span&gt;
+                    &lt;span&gt;
+                    	&lt;div class="help-tag"&gt;
+                        &lt;div ng-show="showHelpForAppointmentContactType" class="well wrapper-xs m-b-sm flex-row justify-between"&gt;
+                          &lt;div style="overflow:auto"&gt;
+                              &lt;ul style="list-style-position: inside;"&gt;
+                                  &lt;li&gt;In-person: Agent will assist you in person at the location.&lt;/li&gt;
+                                  &lt;li&gt;Remote: Agent will assist you virtually by reaching out to you on chat.&lt;/li&gt;
+                              &lt;/ul&gt;
+                          &lt;/div&gt;
+                        &lt;/div&gt;
+                      &lt;/div&gt;
+                    &lt;/span&gt;
+                    &lt;fieldset class="radio m-t-none" aria-labelledby="wu_appointment_contact_type"&gt;
+                      &lt;legend class="sr-only" id="wu_appointment_contact_type"&gt;
+                        {{::data.msgs.contactTypeLabel}}
+                      &lt;/legend&gt;
+                      &lt;div role="radiogroup" class="radio-control"&gt;
+                        &lt;label class="radio-element"&gt;
+                          &lt;input aria-checked="{{ 'in_person' == c.data.currentAppointmentContactType ? true : false}}"
+                               value="in_person"
+                               ng-model="c.data.currentAppointmentContactType"
+                               role="radio"
+                               type="radio"
+                               ng-disabled="!c.data.allowToPickContactType"
+                               name="appointmentContactType"
+                              /&gt;
+                          &lt;span&gt;
+                            ${In-person}
+                          &lt;/span&gt;
+                        &lt;/label&gt;
+                        &lt;label class="radio-element"&gt;
+                          &lt;input aria-checked="{{ 'remote' == c.data.currentAppointmentContactType ? true : false}}"
+                               value="remote"
+                               ng-model="c.data.currentAppointmentContactType"
+                               role="radio"
+                               type="radio"
+                               ng-disabled="!c.data.allowToPickContactType"
+                               name="appointmentContactType"
+                              /&gt;
+                          &lt;span&gt;
+                            ${Remote}
+                          &lt;/span&gt;
+                        &lt;/label&gt;
+                      &lt;/div&gt;
+                      &lt;div ng-if="!c.data.allowToPickContactType"&gt;
+                        &lt;div ng-if="c.data.currentAppointmentContactType == 'in_person'" class="wrapper-xs r m-t-xs bg-info"&gt;{{c.data.msgs.allowsInPersonOnly}}&lt;/div&gt;
+                        &lt;div ng-if="c.data.currentAppointmentContactType == 'remote'" class="wrapper-xs r m-t-xs bg-info"&gt;{{c.data.msgs.allowsRemoteOnly}}&lt;/div&gt;
+                      &lt;/div&gt;
+                    &lt;/fieldset&gt;
+                  &lt;/div&gt;
+                &lt;/wu-contact-type&gt;
+              &lt;/walk-up-appointment&gt;
+            &lt;/div&gt;
+
+          &lt;/div&gt;
+
+        &lt;/div&gt;
+
+      &lt;/div&gt;
+      &lt;!-- END of Check-in panel --&gt;
+      &lt;!-- END of Left Section --&gt;
+      &lt;div class="location-section " ng-include="'scheduledHours'"&gt;&lt;/div&gt;
+    &lt;/div&gt;
+    &lt;!-- END of Top Section --&gt;
+
+  &lt;/div&gt;
+  &lt;!-- END of checkin queue and location rendering --&gt;
+  &lt;!--Contextual search --&gt;
+  &lt;div class="panel panel-primary search-results" ng-if="c.data.resultsFound"&gt;
+    &lt;div class="panel-heading panel-wrapper"&gt;
+      &lt;div class="search-title"&gt;{{data.msgs.catalogRequestMsg}}&lt;/div&gt;
+    &lt;/div&gt;
+	&lt;ul class="list-group"&gt;
+		&lt;li class="list-group-item list-wrapper" ng-repeat="item in c.data.items | limitTo:c.location.maxResults"&gt;
+			&lt;a href="{{item.link}}" target="_blank"&gt;{{item.short_description}}&lt;/a&gt;
+			&lt;div&gt; {{item.link_source}}&lt;/div&gt;
+		&lt;/li&gt;
+	&lt;/ul&gt;
+  &lt;/div&gt;
+&lt;/div&gt;]]&gt;&lt;/template&gt;&lt;/sp_widget&gt;</payload>
+        <sys_class_name>sp_rel_widget_clone</sys_class_name>
+        <sys_created_by>tuadmin_ws</sys_created_by>
+        <sys_created_on>2022-09-09 09:23:54</sys_created_on>
+        <sys_customer_update>false</sys_customer_update>
+        <sys_id>761c62021bb99510dddba7562a4bcb04</sys_id>
+        <sys_mod_count>0</sys_mod_count>
+        <sys_name>f61cae8e1b799510dddba7562a4bcbeb</sys_name>
+        <sys_package display_value="TechCenter Blueprint" source="x_mukl_tcb">0bb02868879dd110c8e455b73cbb35c0</sys_package>
+        <sys_policy/>
+        <sys_replace_on_upgrade>false</sys_replace_on_upgrade>
+        <sys_scope display_value="TechCenter Blueprint">0bb02868879dd110c8e455b73cbb35c0</sys_scope>
+        <sys_update_name>sp_rel_widget_clone_761c62021bb99510dddba7562a4bcb04</sys_update_name>
+        <sys_updated_by>tuadmin_ws</sys_updated_by>
+        <sys_updated_on>2022-09-09 09:23:54</sys_updated_on>
+    </sp_rel_widget_clone>
+</record_update>

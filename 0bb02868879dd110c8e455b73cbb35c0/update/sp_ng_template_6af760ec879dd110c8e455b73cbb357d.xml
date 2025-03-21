@@ -1,0 +1,72 @@
+<?xml version="1.0" encoding="UTF-8"?><record_update table="sp_ng_template">
+    <sp_ng_template action="INSERT_OR_UPDATE">
+        <id>tcbs[walkUpAppointmentPanel]</id>
+        <sp_widget display_value="TCBS Online check-in experience">44522ca8879dd110c8e455b73cbb35f9</sp_widget>
+        <sys_class_name>sp_ng_template</sys_class_name>
+        <sys_created_by>huw.nolan</sys_created_by>
+        <sys_created_on>2022-08-10 11:24:20</sys_created_on>
+        <sys_customer_update>false</sys_customer_update>
+        <sys_id>6af760ec879dd110c8e455b73cbb357d</sys_id>
+        <sys_mod_count>4</sys_mod_count>
+        <sys_name>tcbs[walkUpAppointmentPanel]</sys_name>
+        <sys_package display_value="TechCenter Blueprint" source="x_mukl_tcb">0bb02868879dd110c8e455b73cbb35c0</sys_package>
+        <sys_policy/>
+        <sys_replace_on_upgrade>false</sys_replace_on_upgrade>
+        <sys_scope display_value="TechCenter Blueprint">0bb02868879dd110c8e455b73cbb35c0</sys_scope>
+        <sys_update_name>sp_ng_template_6af760ec879dd110c8e455b73cbb357d</sys_update_name>
+        <sys_updated_by>huw.nolan</sys_updated_by>
+        <sys_updated_on>2022-10-26 14:32:15</sys_updated_on>
+        <template><![CDATA[<div ng-if="!c.onBehalf || (c.onBehalf && c.isUserSelected)">
+
+  <!-- Book appointment -->
+  <div>
+    <div class="wu_header">
+      <h4 class="form-header">{{c.headerMsg}}</h4>
+      <p class="reason-msg">{{c.reasonMsg}}</p>
+    </div>
+    <div ng-transclude="reasonSelect"></div>
+    <br/>
+    <div id="appt-select-widget" class="appointment-wrapper">
+      <sp-widget widget="c.appointmentSelect"></sp-widget>
+    </div>
+    <div ng-transclude="wuContactType"></div>
+    <br/>
+    <button ng-aria-label="{{c.buttonMsg}}" type="button" class="btn btn-primary appt-btn" ng-click="c.submitAppointment()" ng-disabled="c.isDisabled()">
+      {{c.buttonMsg}}
+    </button>
+    <p ng-if="c.limitReached" class="limit-reached-msg alert alert-info">
+      {{c.maxApptsReached}}
+    </p>
+  </div>
+
+  <!-- Upcoming appointments -->
+  <div ng-if="c.showApptmntBooking">
+  	<hr/>
+    <h4 class="wu_header form-header">{{c.upcomingAppointmentsHeading}}</h4>
+    <p class="reason-msg apt-msg">{{c.rescheduleMsg}}</p>
+    <div id="appt-reselect-widget" ng-repeat="appointmentReselectObj in c.appointmentReselectObjs">
+      <div class="appt-reselect" ng-if="appointmentReselectObj.reselectWidget.data.validTask || appointmentReselectObj.state == 'work_in_progress'">
+        <div>
+          <div class="reason-text" ng-attr-title="{{::appointmentReselectObj.reasonText}}">${Reason}:&nbsp;{{::appointmentReselectObj.reasonText}}</div>
+          <div ng-if="appointmentReselectObj.state == 'work_in_progress'">
+            <p>{{::appointmentReselectObj.windowDisplayValue}}</p>
+            <p><b>${Duration}:</b> {{::appointmentReselectObj.duration}}hr</p>
+          </div>
+          <sp-widget ng-if="appointmentReselectObj.reselectWidget.data.validTask" widget="appointmentReselectObj.reselectWidget"></sp-widget>
+          <p class="p-t-none">
+            <b>${Appointment type}</b>:&nbsp;
+            <span ng-if="appointmentReselectObj.contactType === 'remote'">${Remote}</span>
+            <span ng-if="appointmentReselectObj.contactType === 'in_person'">${In-person}</span>
+          </p>
+          <!-- Download link for iCal file -->
+          <div class="ical-link">
+            <a href="/sys_attachment.do?sys_id={{::appointmentReselectObj.iCalAttachment}}"><i class="fa fa-calendar-plus-o"></i>{{c.iCalMsg}}</a>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+</div>]]></template>
+    </sp_ng_template>
+</record_update>

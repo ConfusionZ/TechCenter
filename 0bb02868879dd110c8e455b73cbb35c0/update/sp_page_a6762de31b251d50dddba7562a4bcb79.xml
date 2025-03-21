@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?><record_update table="sp_page">
+    <sp_page action="INSERT_OR_UPDATE">
+        <category>custom</category>
+        <css/>
+        <draft>false</draft>
+        <dynamic_title_structure/>
+        <id>tcb_walkup_queue_on_site</id>
+        <internal>false</internal>
+        <omit_watcher>false</omit_watcher>
+        <public>false</public>
+        <roles>sn_walkup.walkup_login</roles>
+        <seo_script/>
+        <short_description>Queue page which will be displayed on site for the walk up location.</short_description>
+        <sys_class_name>sp_page</sys_class_name>
+        <sys_created_by>huw.nolan</sys_created_by>
+        <sys_created_on>2022-09-01 09:54:53</sys_created_on>
+        <sys_customer_update>false</sys_customer_update>
+        <sys_id>a6762de31b251d50dddba7562a4bcb79</sys_id>
+        <sys_mod_count>2</sys_mod_count>
+        <sys_name>tcb_walkup_queue_on_site</sys_name>
+        <sys_package display_value="TechCenter Blueprint" source="x_mukl_tcb">0bb02868879dd110c8e455b73cbb35c0</sys_package>
+        <sys_policy/>
+        <sys_replace_on_upgrade>false</sys_replace_on_upgrade>
+        <sys_scope display_value="TechCenter Blueprint">0bb02868879dd110c8e455b73cbb35c0</sys_scope>
+        <sys_update_name>sp_page_a6762de31b251d50dddba7562a4bcb79</sys_update_name>
+        <sys_updated_by>huw.nolan</sys_updated_by>
+        <sys_updated_on>2022-09-01 09:59:01</sys_updated_on>
+        <title>TechCenter Walk Up Queue On Site</title>
+        <use_seo_script>false</use_seo_script>
+    </sp_page>
+    <sys_translated_text action="delete_multiple" query="documentkey=a6762de31b251d50dddba7562a4bcb79"/>
+</record_update>

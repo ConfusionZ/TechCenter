@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="UTF-8"?><record_update table="sp_instance">
+    <sp_instance action="INSERT_OR_UPDATE">
+        <active>true</active>
+        <class_name/>
+        <color>default</color>
+        <css/>
+        <glyph/>
+        <id/>
+        <order>1</order>
+        <roles/>
+        <short_description/>
+        <size>md</size>
+        <sp_column display_value="1">3ebfe2c21bb99510dddba7562a4bcbca</sp_column>
+        <sp_widget display_value="TCBS ESSP Online check-in experience">f61cae8e1b799510dddba7562a4bcbeb</sp_widget>
+        <sys_class_name>sp_instance</sys_class_name>
+        <sys_created_by>tuadmin_ws</sys_created_by>
+        <sys_created_on>2022-09-09 09:40:38</sys_created_on>
+        <sys_customer_update>false</sys_customer_update>
+        <sys_id>08ffe6c21bb99510dddba7562a4bcb17</sys_id>
+        <sys_mod_count>0</sys_mod_count>
+        <sys_name/>
+        <sys_package display_value="TechCenter Blueprint" source="x_mukl_tcb">0bb02868879dd110c8e455b73cbb35c0</sys_package>
+        <sys_policy/>
+        <sys_replace_on_upgrade>false</sys_replace_on_upgrade>
+        <sys_scope display_value="TechCenter Blueprint">0bb02868879dd110c8e455b73cbb35c0</sys_scope>
+        <sys_update_name>sp_instance_08ffe6c21bb99510dddba7562a4bcb17</sys_update_name>
+        <sys_updated_by>tuadmin_ws</sys_updated_by>
+        <sys_updated_on>2022-09-09 09:40:38</sys_updated_on>
+        <title/>
+        <url/>
+        <widget_parameters/>
+    </sp_instance>
+    <sys_translated_text action="delete_multiple" query="documentkey=08ffe6c21bb99510dddba7562a4bcb17"/>
+</record_update>

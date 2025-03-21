@@ -1,0 +1,1027 @@
+<?xml version="1.0" encoding="UTF-8"?><record_update table="sp_widget">
+    <sp_widget action="INSERT_OR_UPDATE">
+        <category>custom</category>
+        <client_script><![CDATA[function($scope, i18n, $http, $rootScope, $location, spUtil, $interval, $timeout, $animate, walkUpQueue, walkupKeepAlive) {
+	var c = this;
+
+	// Initial check to see if the location is a valid location
+	if (!c.data.isValidLocation)
+		$location.search('location_id', null);
+	// Set keep alive interval
+	else if (c.data.keepAliveTimeout)
+		walkupKeepAlive.keepAlive(c.data.keepAliveTimeout);
+
+	var urlParams = $location.search();
+	var WORK_IN_PROGRESS = 'work_in_progress';
+	var NEW = 'new';
+	var FETCH_APPTMNT_INTERVAL = 15;
+	var fetchApptmntInterval;
+	var fetchApptmntTimeout;
+
+	// Controller to fetch appointment at an interval
+	var apptmntIntervalCtrl = walkUpQueue.apptmntIntervalCtrl();
+	apptmntIntervalCtrl.setIntervalTime(FETCH_APPTMNT_INTERVAL);
+
+	c.data.waitingList = [];
+	c.data.currentTimer = null;
+	c.data.currentlyServing = [];
+	c.data.nowBeingServed = [];
+	c.data.nowBeingServedDuration = 7000; // 7seconds
+	c.data.locationId = urlParams.location_id;
+
+	$scope.userBeingServedTransition = false;
+
+	// Only fetch data from server if there is a sys_id passed in from the URL
+	if (c.data.locationId) {
+
+		if(c.data.showWaitTime) {
+			c.server.get({
+				action: c.data.userAction.fetchWaitTime,
+				location: c.data.locationId,
+				includeQueueLength: true
+			}).then(function(response) {
+				c.data.waitTime = response.data.waitTime;
+				showWaitTimeMsg(c.data.waitTime);
+			});
+		}
+
+		populateQueue(c.data.locationId);
+		configureApptmntInterval();
+
+		// Listen only to interaction changes for the current queue
+		spUtil.recordWatch($scope, 'interaction', 'location=' + c.data.queueLocation_Id, function(result) {
+			if (!result.data.sys_id)
+				return false;
+
+			var changes = result.data.changes;
+
+			// If there are no changes or there is no state change exit out
+			if (!changes || changes.length === 0 || changes.indexOf('state') === -1)
+				return false;
+
+			//recompute estimated wait time.
+			if (c.data.showWaitTime)
+				getWaitTime(c.data.locationId);
+
+			// Given the sys_id from the record watcher, fetch the interaction record data
+			walkUpQueue.fetchSingleWalkUp(result.data.sys_id, function(response) {
+				if (response.state === NEW) {
+					if (c.data.audioConfig === 'all')
+						playAudio(c.data.audioFileName);
+					else if (c.data.audioConfig === 'on_site')
+						fetchContext(response.sysId);
+				}
+
+
+				// Check that state changed to work in progress - 2 and that the record is not in the
+				// currently serving list
+				if (response.state === WORK_IN_PROGRESS && !isInList(response.sysId, c.data.currentlyServing)) {
+					addNowBeingServed({
+						"sysId": response.sysId,
+						"name": response.name,
+						"isAppointment": response.isAppointment
+					});
+				} else {
+					if (isBadgeCheckIn(response) && !isInList(response.sysId, c.data.currentlyServing) && c.data.config.isBadgeCheckInEnabled) {
+						addBadgeCheckInNotification({
+							"name": response.name
+						});
+					}
+					populateQueue(c.data.locationId);
+				}
+			});
+		});
+
+		// Listen to changes on the location queue
+		spUtil.recordWatch($scope, 'wu_location_queue', 'sys_id=' + c.data.locationId, function(result) {
+			if (containAction(result.data.changes, ['queued_interactions', 'average_wait_time'])) {
+				getWaitTime(c.data.locationId);
+
+			}
+
+			//Call server to get latest config
+			c.server.update().then(function() {
+				if (c.data.waitingList.length > 0)
+					c.data.waitingList = walkUpQueue.setQueueTime(c.data.timeZone, c.data.waitingList, c.data.config.timeOptions);
+
+				configureApptmntInterval();
+				fetchAppointments(c.data.locationId);
+			});
+		});
+
+		// Will controll carousel slide changes for all carousels on the page
+		$interval(function() {
+			$scope.$broadcast('walkup.slideNext');
+		}, 10000);
+
+
+	}
+
+	// Call schedule widget
+	spUtil.get('walk-up-schedule').then(function(response) {
+		c.data.scheduleWidget = response;
+	});
+
+	// Schedule widget - controls whether or not to show form
+	$scope.showQueue = function(hideSchedule) {
+		return hideSchedule && c.data.locationId;
+	};
+
+	// Show current time, and set a timeout to constantly update it.
+	// PRB1355855: Translate weekday/month
+	// getDisplayTime updates the scope variables that are used
+	// in the walk-up callout in the HTML code
+	//
+	// - $scope.displayTime
+	// - $scope.displayDate
+	function getDisplayTime() {
+		var now = Date.now();
+		$scope.displayTime = now;
+
+		function getOrdinal(clock) {
+			var day = (new Date(clock)).getDate();
+			var endings = ["th","st","nd","rd"];
+			return (endings[(day-20) % 10]||endings[day]||endings[0]);
+		}
+
+		// use Intl.DateTimeFormat to get the en_US keys used by i18n.getMessage to
+		// get the translated strings from the database
+		var weekday = new Intl.DateTimeFormat('en', {weekday: "long"}).format(now);
+		var month = new Intl.DateTimeFormat('en', {month: "short"}).format(now);
+
+		i18n.getMessage('{0}, {1} {2}{3}', function(msg) {
+			$scope.displayDate = msg.withValues([
+				i18n.getMessage(weekday),
+				i18n.getMessage(month),
+				new Date(now).getDate(),
+				getOrdinal(now)
+			]);
+		});
+	}
+
+	getDisplayTime();
+	$interval(getDisplayTime, 1000); // update displayTime every second
+
+	// Initialize state for currently served alert
+	$scope.userBeingServed = '';
+	$scope.servedUserIsApptmnt = false;
+
+	function fetchContext(sys_id) {
+		c.server.get({
+			action: c.data.userAction.parseContext,
+			sys_id: sys_id
+		}).then(function(response) {
+			var is_online = response.data.is_online === 'true';
+			if (!is_online) {
+				playAudio(c.data.audioFileName);
+			}
+		});
+	}
+
+	function playAudio(fileName) {
+		var audio = new Audio(fileName);
+		audio.play();
+	}
+
+
+	function showWaitTimeMsg(waitTime) {
+		i18n.getMessage('The current estimated wait time is {0} min', function(msg) {
+			c.waitTimeMessage = msg.withValues([waitTime]);
+		});
+	}
+
+
+	/**
+	 * Determine if a list has only elements from the action list
+	 *
+	 * @param list {Array <string>} - List of actions to check
+	 * @param actions {Array <string} - Passed in list of actions
+	 */
+	function containAction(list, actions) {
+		if (!list || list.length === 0)
+			return false;
+
+		return list.every(function(item) {
+			return actions.indexOf(item) > -1;
+		});
+	}
+
+	/**
+	 * Check if the sysId is in the list.
+	 *
+	 * @param sysId - The sys_id of the interaction record to check
+	 * @param list - The list we want to check for
+	 */
+	function isInList(sysId, list) {
+		if (!list || !list.length) {
+			return false;
+		}
+
+		var filteredList = list.filter(function(item) {
+			return item.recordId === sysId;
+		});
+
+		if (filteredList.length > 0) {
+			return true;
+		}
+
+		return false;
+	}
+
+
+	/**
+	 * Get latest wait time from server.
+	 * @param locationId - The sys_id of location queue(wu_location_queue)
+	 */
+	function getWaitTime(locationId) {
+		c.server.get({
+			action: c.data.userAction.fetchWaitTime,
+			location: locationId,
+			includeQueueLength: true
+		}).then(function(response) {
+			c.data.waitTime = response.data.waitTime;
+			showWaitTimeMsg(c.data.waitTime);
+		});
+	}
+
+
+
+	/**
+	 * Check if the sysId is a badge checkin
+	 * @param GlideRecord - The sys_id of the interaction record to check
+	 * @return boolean - TRUE if it is a badge checkin, else false
+	 */
+	function isBadgeCheckIn(response) {
+		if (response.state === NEW)
+			if (response.isBadgeCheckin)
+				return true;
+
+		return false;
+	}
+
+	/**
+	 * Set the appointment list variable in the controller
+	 *
+	 * @param sysId {string} - sys_id of wu_location_queue to fetch appointments from
+	 */
+	function fetchAppointments(sysId) {
+		if (c.data.config.isApptmntEnabled) {
+			walkUpQueue.fetchAppointments(c.data.timeZone, sysId, function(data) {
+				// Update waiting list with newly fetched appointments
+				var waitingList = c.data.waitingList.filter(function(data) {
+					return !data.isAppointment;
+				});
+				c.data.waitingList = data.concat(waitingList);
+			});
+		}
+	}
+
+	/**
+	 * Given a specified walk up location, populate the waiting list and currently assigned list .
+	 * @param sysId - The sys_id of the current record in wu_location_queue.
+	 */
+	function populateQueue(sysId) {
+		// Fetch users that are waiting to be assisted by a technician
+		walkUpQueue.fetchOnsiteWaiting(c.data.timeZone, sysId, c.data.config.timeOptions, c.data.config.isApptmntEnabled, function(data) {
+			c.data.waitingList = data.list;
+		});
+
+		walkUpQueue.fetchOnsiteServiced(c.data.timeZone, sysId, function(data) {
+			c.data.currentlyServing = data.list;
+		});
+
+	}
+
+	/**
+	 * Enqueue the records for people who have transitioned from
+	 * queued to work_in_progress and trigger the "Now Being Served"
+	 * display timer
+	 *
+	 * @param payload The payload being stored in the nowBeingServed array
+	 */
+	function addNowBeingServed(payload) {
+		c.data.nowBeingServed.push(payload);
+		if (c.data.currentTimer)
+			return;
+
+		showNowBeingServed();
+	}
+
+	/**
+	 * Emit the
+	 */
+	function addBadgeCheckInNotification(payload) {
+		var name = (payload || {}).name;
+		if (!name)
+			return false;
+
+		var WALKUP_NOTIFICATION = 'add.walkup.notification';
+		$scope.$broadcast(WALKUP_NOTIFICATION, {
+			"name": name
+		});
+	}
+
+	/**
+	 * Show which user is being serviced now on the screen
+	 * This function will call itself every 7 seconds until there are no users
+	 * left in c.data.nowBeingServed
+	 */
+	function showNowBeingServed() {
+
+		if (c.data.currentTimer)
+			return;
+
+		if (!c.data.nowBeingServed)
+			return;
+
+		// No users are being serviced, so show the queue
+		if (c.data.nowBeingServed.length === 0) {
+			$scope.userBeingServed = '';
+			$scope.servedUserIsApptmnt = false;
+			populateQueue(c.data.locationId);
+			return;
+		}
+
+		var beingServed = c.data.nowBeingServed.shift();
+		$scope.userBeingServedIsUnknown = false;
+		$scope.servedUserIsApptmnt = beingServed.isAppointment;
+
+		// PRB1279549:
+		// To handle the edge case of a sys_user with no
+		// fname/lname, if there is a user being served
+		// but the name is null, then set the name to
+		// "Unknown", and display it in italics
+		if(beingServed.name)
+			$scope.userBeingServed = beingServed.name;
+		else {
+			$scope.userBeingServed = "${Unknown}";
+			$scope.userBeingServedIsUnknown = true;
+        }
+
+        // STRY51119249: Play audio when user is now being served
+        var shouldPlayAudio = c.data.audioConfig === 'all' || c.data.audioConfig === 'on_site';
+
+        if (shouldPlayAudio)
+			playAudio(c.data.audioFileName);
+
+		// Show the current screen for N seconds, then refresh
+		c.data.currentTimer = $timeout(function(){
+			if (c.data.nowBeingServed.length > 0)
+				$scope.userBeingServedTransition = true;
+		}, c.data.nowBeingServedDuration).then(function(){
+			$timeout(function(){
+				$scope.userBeingServedTransition = false;
+				c.data.currentTimer = null;
+				$scope.userBeingServed = '';
+				showNowBeingServed();
+			}, 250);
+		});
+	}
+
+	/**
+	 * Depending on whether appointment booking is enabled, set the interval
+	 * or cancel the appointment interval
+	 */
+	function configureApptmntInterval() {
+		// Set up appointment booking values, intervals, and timeout
+		if (c.data.config.isApptmntEnabled) {
+			apptmntIntervalCtrl.setInterval(function() {
+				fetchAppointments(c.data.locationId);
+			});
+		}
+		else {
+			// Remove appointments from the list when an appointment booking is not set
+			c.data.waitingList = c.data.waitingList.filter(function(item) {
+				return !item.isAppointment;
+			});
+
+			apptmntIntervalCtrl.clearInterval();
+		}
+	}
+}
+]]></client_script>
+        <controller_as>c</controller_as>
+        <css>$queue-bgcolor: radial-gradient(#242424, #383838);&#13;
+$queue-color: #FFFFFF;&#13;
+&#13;
+$avatar-bgcolor: #FFFFFF;&#13;
+$avatar-color: #242424;&#13;
+&#13;
+$callout-h4-color: #9E9E9E;&#13;
+$callout-top: 60px;&#13;
+$callout-side: 75px;&#13;
+&#13;
+$notification-duration: 0.3s;&#13;
+$notification-bg: #298BD0;&#13;
+$notification-color: #FFF;&#13;
+&#13;
+#form-page-header-wrapper {&#13;
+  margin-top: 15%;&#13;
+}&#13;
+&#13;
+/* utility */&#13;
+.label-italic {&#13;
+  font-style: italic;&#13;
+  display: inline-block;&#13;
+  font-size: .7em;&#13;
+}&#13;
+&#13;
+/* Override the height to account for long images */&#13;
+.wu-logo {&#13;
+  max-height: 150px;&#13;
+  padding: 0 0 30px 0;&#13;
+  &#13;
+}&#13;
+&#13;
+/* walkup notification */&#13;
+// note: should we be using avatar-color?&#13;
+.walkup-notification {&#13;
+  position: fixed;&#13;
+  bottom: 0;&#13;
+  right: 0;&#13;
+  left: 0;&#13;
+  background: $notification-bg;&#13;
+  color: $notification-color;&#13;
+  text-align: center;&#13;
+&#13;
+  .message {&#13;
+    display: inline-block;&#13;
+    font-size: 28px;&#13;
+    padding-top: 28px;&#13;
+    padding-bottom: 28px;&#13;
+  }&#13;
+&#13;
+  .message-icon {&#13;
+    font-size:24px;&#13;
+    margin-right: 8px;&#13;
+  }&#13;
+&#13;
+  /* slide-up animation style */&#13;
+&#13;
+&#13;
+  &amp;.slide-up {&#13;
+    overflow-y: hidden;&#13;
+    bottom:0;&#13;
+    transition-property: all;&#13;
+    transition-duration: $notification-duration;&#13;
+    transition-timing-function: ease;&#13;
+  }&#13;
+&#13;
+  &amp;.slide-up.ng-enter {&#13;
+    opacity: 0;&#13;
+    bottom:-100px;&#13;
+  }&#13;
+&#13;
+  &amp;.slide-up.ng-enter.ng-enter-active {&#13;
+    opacity: 1;&#13;
+    bottom:0;&#13;
+  }&#13;
+&#13;
+  &amp;.slide-up.ng-leave {&#13;
+    opacity: 1;&#13;
+    bottom: 0px;&#13;
+  }&#13;
+&#13;
+  &amp;.slide-up.ng-leave.ng-leave-active {&#13;
+    opacity: 0;&#13;
+    bottom: -100px;&#13;
+  }&#13;
+&#13;
+}&#13;
+&#13;
+/* break out of grid */&#13;
+.walkup-queue-page-wrapper {&#13;
+  position: fixed;&#13;
+  top:0;&#13;
+  left: 0;&#13;
+  bottom: 0;&#13;
+  right:0;&#13;
+  background: $queue-bgcolor;&#13;
+  color: $queue-color;&#13;
+  overflow-x: hidden; //DEF0183339&#13;
+  overflow-y: auto;&#13;
+}&#13;
+&#13;
+.walkup-queue-wrapper {&#13;
+  clear: both;&#13;
+  width: 100%;&#13;
+}&#13;
+&#13;
+.walkup-queue-masthead {&#13;
+  width: 100%;&#13;
+  font-size: 16px;&#13;
+  text-align: center;&#13;
+  overflow: hidden; //DEF0183339&#13;
+}&#13;
+&#13;
+.walkup-masthead {&#13;
+  width: 100%;&#13;
+  h1 {&#13;
+    font-size: 2.5em;&#13;
+    max-width: 960px;&#13;
+    width: 80%;&#13;
+    min-width: 300px;&#13;
+    margin: 0 auto 0 auto;&#13;
+  }&#13;
+}&#13;
+&#13;
+.service {&#13;
+  position: absolute;&#13;
+  width: 100%;&#13;
+  top:30%;&#13;
+  text-align: center;&#13;
+  h1 {&#13;
+    line-height: 0em;&#13;
+    font-size: 3em;&#13;
+  }&#13;
+&#13;
+  span.user-name {&#13;
+    font-size: 7.5em;&#13;
+    &amp;.user-unknown {&#13;
+      font-style: italic;&#13;
+    }&#13;
+  }&#13;
+}&#13;
+&#13;
+.walkup-callout {&#13;
+  &amp;.location {&#13;
+    float: left;&#13;
+    text-align: left;&#13;
+    margin: $callout-top 0 14px $callout-side;&#13;
+  }&#13;
+&#13;
+  &amp;.date-time {&#13;
+    float: right;&#13;
+    text-align: right;&#13;
+    margin: $callout-top $callout-side 14px 0;&#13;
+  }&#13;
+&#13;
+  h4 {&#13;
+    font-size: 1.25em;&#13;
+    font-weight: 600;&#13;
+    color: $callout-h4-color;&#13;
+  }&#13;
+&#13;
+  span {&#13;
+    font-size: 2.25em;&#13;
+    line-height: .7em;&#13;
+  }&#13;
+}&#13;
+&#13;
+.walkup-queue {&#13;
+  margin-top: 24px;&#13;
+}&#13;
+&#13;
+#walkup-queue-container {&#13;
+  display:flex;&#13;
+  flex-direction: row;&#13;
+  flex-wrap: wrap;&#13;
+  padding-left: 100px;&#13;
+  padding-right: 100px;&#13;
+  width:100%;&#13;
+  min-height: 500px;&#13;
+  overflow: hidden; //DEF0183339&#13;
+&#13;
+  footer &gt; h3.table-count-info {&#13;
+    margin-top: 15px;&#13;
+  }&#13;
+&#13;
+  .h4 {&#13;
+    font-size: 2.0em;&#13;
+  }&#13;
+&#13;
+  section.left-content, section.right-content {&#13;
+    flex-grow: 1;&#13;
+    flex-basis: 48%; // Need to round down in order to work in IE11&#13;
+    .table-header {&#13;
+      display: flex;&#13;
+      flex-wrap: nowrap;&#13;
+      justify-content: space-between;&#13;
+      margin-bottom: 25px;&#13;
+      padding: 0 30px;&#13;
+&#13;
+      .header-right {&#13;
+        text-align: right;&#13;
+      }&#13;
+    }&#13;
+&#13;
+    // Styling for each row in the list&#13;
+    .table-row {&#13;
+      text-align: left;&#13;
+      display: flex;&#13;
+      flex-direction: row;&#13;
+      flex-wrap: nowrap;&#13;
+      justify-content: space-between;&#13;
+      padding: 5px 30px;&#13;
+&#13;
+      &amp;.waiting-row {&#13;
+        align-items: baseline;&#13;
+      }&#13;
+&#13;
+      &amp;.serving-row {&#13;
+        align-items: center;&#13;
+      }&#13;
+&#13;
+      .row-right {&#13;
+        font-size: 1.65em;&#13;
+        text-align: right;&#13;
+      }&#13;
+&#13;
+      .technician {&#13;
+        display: flex;&#13;
+        align-items: center;&#13;
+        .avatar-container {&#13;
+          height: 50px;&#13;
+          width: 50px;&#13;
+          margin-left: 8px;&#13;
+          .avatar.soloAvatar {&#13;
+            .sub-avatar {&#13;
+              font-size: 1em;&#13;
+              line-height: 50px;&#13;
+              background-color: $avatar-bgcolor;&#13;
+              color: $avatar-color;&#13;
+            }&#13;
+          }&#13;
+        }&#13;
+      }&#13;
+&#13;
+      .user {&#13;
+        flex-basis: 45%;&#13;
+        flex-grow: 20;&#13;
+        min-width: 100px;&#13;
+        color: $queue-color;&#13;
+        font-size: 3.0em;&#13;
+        padding-right: 16px;&#13;
+      }&#13;
+    }&#13;
+    .time-waited &gt; span {&#13;
+      margin-right: 0;&#13;
+    }&#13;
+&#13;
+    .appointment-time {&#13;
+      background-color: white;&#13;
+      padding: 0 16px;&#13;
+      border-radius: 25px;&#13;
+      min-width: 150px;&#13;
+&#13;
+      .content {&#13;
+        .icon-calendar {&#13;
+          width: 10%;&#13;
+          margin-right: 8px;&#13;
+        }&#13;
+&#13;
+      .waiting-icons {&#13;
+        float:left;&#13;
+      }&#13;
+&#13;
+        span {&#13;
+          width: 90%;&#13;
+          color: black;&#13;
+        }&#13;
+      }&#13;
+&#13;
+    }&#13;
+  } // End of table-row&#13;
+}&#13;
+&#13;
+#servicedList, #waitingList {&#13;
+  min-height: 400px;&#13;
+  height: 80%;&#13;
+}&#13;
+&#13;
+.no-wrap {&#13;
+  text-overflow: ellipsis;&#13;
+  white-space: nowrap;&#13;
+  overflow: hidden;&#13;
+}&#13;
+&#13;
+.show-more {&#13;
+  font-size: 3em;&#13;
+  margin-left: 200px;&#13;
+}&#13;
+&#13;
+/* carousel styles */&#13;
+.carousel-control.left, .carousel-control.right {&#13;
+  background-image: none&#13;
+}&#13;
+.carousel-control {&#13;
+  display: none;&#13;
+}&#13;
+&#13;
+.carousel-full &gt; .carousel-inner {&#13;
+  min-height: 400px;&#13;
+  height: 80%;&#13;
+}&#13;
+&#13;
+.carousel-indicators {&#13;
+  margin-bottom: 0px;&#13;
+  bottom: 0;&#13;
+  li {&#13;
+    margin-left: 3px;&#13;
+    margin-right: 3px;&#13;
+  }&#13;
+}&#13;
+&#13;
+/* fade animation style */&#13;
+.fade {&#13;
+  opacity: 1;&#13;
+  transition: 1s linear all;&#13;
+  -webkit-transition: 1s linear all;&#13;
+}&#13;
+&#13;
+.fade.ng-enter {&#13;
+  opacity: 0;&#13;
+}&#13;
+&#13;
+.fade.ng-enter.ng-enter-active {&#13;
+  opacity: 1;&#13;
+}&#13;
+&#13;
+.fade.ng-leave {&#13;
+  opacity: 1;&#13;
+}&#13;
+&#13;
+.fade.ng-leave.ng-leave-active {&#13;
+  opacity: 0;&#13;
+}&#13;
+&#13;
+&#13;
+@media screen and (max-width: 1199px) {&#13;
+  #walkup-queue-container {&#13;
+    section.right-content {&#13;
+      .table-header {&#13;
+        margin-top: 20px;&#13;
+        border-top-width: 1px;&#13;
+        border-top-color: $queue-color;&#13;
+        border-top-style: solid;&#13;
+        padding-top: 20px;&#13;
+      }&#13;
+    }&#13;
+  }&#13;
+  .table-row:first-child {&#13;
+    .user, .technician, .queue-position, .time-waited {&#13;
+      margin-top: 0 !important;&#13;
+    }&#13;
+  }&#13;
+  .walkup-callout {&#13;
+    &amp;.location {&#13;
+      margin: 28px 0 14px 28px;&#13;
+    }&#13;
+&#13;
+    &amp;.date-time {&#13;
+      margin: 28px 28px 14px 0;&#13;
+    }&#13;
+  }&#13;
+}&#13;
+&#13;
+@media screen and (min-width: 1200px) {&#13;
+  #servicedList {&#13;
+    border-right-width: 1px;&#13;
+    border-right-color: $queue-color;&#13;
+    border-right-style: solid;&#13;
+  }&#13;
+  section.left-content {&#13;
+    width: 50%;&#13;
+    .table-header {&#13;
+      padding-right: 72px !important;&#13;
+    }&#13;
+    .table-row {&#13;
+      padding-right: 72px !important;&#13;
+    }&#13;
+  }&#13;
+  section.right-content {&#13;
+    width: 50%;&#13;
+    .table-header {&#13;
+      padding-left: 72px !important;&#13;
+    }&#13;
+    .table-row {&#13;
+      padding-left: 72px !important;&#13;
+    }&#13;
+  }&#13;
+}&#13;
+&#13;
+/* WCAG zoom and resizing text fix */&#13;
+@media (max-width: 800px) {&#13;
+  #walkup-queue-container {&#13;
+    padding-left: 25px;&#13;
+    padding-right: 25px;&#13;
+  }&#13;
+}&#13;
+&#13;
+/* WCAG zoom and resizing text fix */&#13;
+@media (max-width: 600px) {&#13;
+  .walkup-callout {&#13;
+    &amp;.location, &amp;.date-time {&#13;
+      text-align: center;&#13;
+      float: none;&#13;
+      margin-left: 0;&#13;
+      margin-right: 0;&#13;
+    }&#13;
+  }&#13;
+&#13;
+  #walkup-queue-container {&#13;
+    padding-left: 15px;&#13;
+    padding-right: 15px;&#13;
+  }&#13;
+&#13;
+  .walkup-queue-masthead {&#13;
+    min-height: 220px;&#13;
+  }&#13;
+&#13;
+  section.left-content, section.right-content {&#13;
+    .table-row &gt; div:nth-child(2) {&#13;
+      display: none;&#13;
+    }&#13;
+    .table-header {&#13;
+      .header-right {&#13;
+        display: none;&#13;
+      }&#13;
+    }&#13;
+  }&#13;
+}&#13;
+&#13;
+&#13;
+</css>
+        <data_table>sp_instance</data_table>
+        <demo_data/>
+        <description>This will display the Walk-up queue that is to be used on a large format display for on site purposes.</description>
+        <docs/>
+        <field_list/>
+        <has_preview>false</has_preview>
+        <id>tcbs-walkup-queue-on-site</id>
+        <internal>false</internal>
+        <link><![CDATA[function link(scope, element, attrs, controller) {  }]]></link>
+        <name>TCBS Walk-up Queue On Site</name>
+        <option_schema/>
+        <public>false</public>
+        <roles>sn_walkup.walkup_login</roles>
+        <script><![CDATA[(function() {
+	/* populate the 'data' object */
+	var walkUpUtil = new sn_walkup.ExtPointUtil().loadExtension("WalkUpUtil");
+	var facade = new sn_walkup.ExtPointUtil().loadExtension("InteractionFacade");
+
+	var a = data.userAction = {};
+	a.fetchWaitTime = 'FETCH_WAIT_TIME';
+	a.parseContext = 'PARSE_CONTEXT';
+
+	var CONSTANTS = data.CONSTANTS = sn_walkup.WalkUpConstants;
+
+	// Get configuration for this location
+	var queueId = $sp.getParameter('location_id');
+	if (queueId) {
+		getConfig(queueId);
+		data.queueLocation_Id = facade.getQueueLocation(queueId);
+		data.isValidLocation = walkUpUtil.checkLocationExists(queueId);
+		data.keepAliveTimeout = walkUpUtil.getSessionTimeoutInterval();
+	}
+
+	if (input) {
+		handleInput();
+	}
+
+	function handleInput() {
+		//Get wait time for the queue
+		if (input.action === a.fetchWaitTime) {
+			data.waitTime = walkUpUtil.computeWaitTime(input.location, input.includeQueueLength);
+			return;
+		}
+
+		if (input.action === a.parseContext) {
+			var gr = new GlideRecord('interaction');
+			gr.get(input.sys_id);
+			data.is_online = walkUpUtil.parseContext(gr).is_online.toString();
+		}
+	}
+
+
+	function getConfig(queueId) {
+		data.config = walkUpUtil.fetchQueueConfig(queueId);
+		data.timeZone = walkUpUtil.fetchLocationTimeZone(queueId);
+		data.showWaitTime = (data.config.showWaitTime === '1');
+		data.audioConfig = data.config.audioConfig;
+		data.audioFileName = data.config.audioFileName;
+
+
+		data.config.headerMessages = {
+			welcomeMessage: data.config.welcomeMessage,
+			awayMessage: data.config.awayMessage,
+			closedMessage: data.config.closedMessage
+		}
+
+		data.config.listOptions = {
+			showTechnician: data.config.displayTechnician,
+			enableAvatars: data.config.enableAvatars,
+			timeOptions: data.config.timeOptions,
+			showKiosk: data.config.showKiosk
+		}
+	}
+
+	data.isAuthorizedUser = walkUpUtil.isAuthorized(gs.getUser());
+	data.homeRoute = '/';
+})();
+]]></script>
+        <servicenow>false</servicenow>
+        <sys_class_name>sp_widget</sys_class_name>
+        <sys_created_by>huw.nolan</sys_created_by>
+        <sys_created_on>2022-09-01 09:50:37</sys_created_on>
+        <sys_customer_update>false</sys_customer_update>
+        <sys_id>888561a31b251d50dddba7562a4bcbf9</sys_id>
+        <sys_mod_count>6</sys_mod_count>
+        <sys_name>TCBS Walk-up Queue On Site</sys_name>
+        <sys_package display_value="TechCenter Blueprint" source="x_mukl_tcb">0bb02868879dd110c8e455b73cbb35c0</sys_package>
+        <sys_policy/>
+        <sys_replace_on_upgrade>false</sys_replace_on_upgrade>
+        <sys_scope display_value="TechCenter Blueprint">0bb02868879dd110c8e455b73cbb35c0</sys_scope>
+        <sys_update_name>sp_widget_888561a31b251d50dddba7562a4bcbf9</sys_update_name>
+        <sys_updated_by>huw.nolan</sys_updated_by>
+        <sys_updated_on>2022-10-26 15:01:50</sys_updated_on>
+        <template><![CDATA[<div>
+  <div ng-if="c.data.isAuthorizedUser" class="tcbContainerQueue">
+    <div ng-if="!c.data.locationId">
+      <walkup-logo class="wu-logo" image="c.data.config.logo" alt="${Walkup Logo}"></walkup-logo>
+      <walkup-location-picker></walkup-location-picker>
+    </div>
+
+    <!-- schedule widget --->
+    <div>
+      <sp-widget widget="c.data.scheduleWidget"></sp-widget>
+    </div>
+
+    <div ng-if="c.data.isAuthorizedUser && c.data.locationId" class="walkup-queue-page-wrapper">
+      <div class="queue-header-row">
+
+        <div class="walkup-callout location">
+          <h1 class="h4">${Location:}</h1>
+          <span>{{c.data.config.city}}</span>
+        </div>
+        <div class="logo">
+          <walkup-logo class="wu-logo" image="c.data.config.queueLogo" alt="${Walkup Logo}"></walkup-logo>
+        </div>
+        <div class="walkup-callout date-time">
+          <h1 class="h4">{{displayDate}}</h1>
+          <span>{{displayTime | date: 'h:mma' | lowercase}}</span>
+        </div>
+
+      </div>
+
+      <!-- Now servicing template -->
+      <div ng-if="userBeingServed != ''" class="fade service" ng-style="userBeingServedTransition && {'filter':'blur(60px)', 'transform':'scale(1.25)'}">
+        <h1>${Now serving}
+          <span ng-if="servedUserIsApptmnt">&nbsp;${appointment}</span>
+        </h1>
+        <span class="user-name" ng-class="{'user-unknown': userBeingServedIsUnknown }">{{userBeingServed}}</span>
+      </div>
+
+      <div class="walkup-queue-wrapper">
+        <div class="walkup-queue-masthead">
+          <div ng-if="userBeingServed == ''" class="fade walkup-masthead">
+            <div class="masthead-content-wrapper">
+              <onsite-schedule-message
+                                       is-open="c.data.scheduleWidget.data.schedule.withinSchedule"
+                                       enable-away="c.data.config.enableAwayState"
+                                       messages="c.data.config.headerMessages"
+                                       phone-number="c.data.config.phoneNumber" >
+              </onsite-schedule-message>
+              <div ng-if="c.data.showWaitTime">
+                <h2>
+                  {{c.waitTimeMessage}}
+                </h2>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- queue template -->
+        <div ng-if="userBeingServed == ''" class="fade walkup-queue" ng-include="'walkUpDisplayQueue'"></div>
+      </div>
+    </div>
+  </div>
+  <walkup-authorization is_authorized="c.data.isAuthorizedUser" home_route="c.data.homeRoute"></walkup-authorization>
+  <walkup-notification alert-duration="7000" alert-between-duration="1000" />
+</div>
+
+<!-- Weekday translations -->
+<now-message key='Sunday'		value="${Sunday}"/>
+<now-message key='Monday'		value="${Monday}"/>
+<now-message key='Tuesday'		value="${Tuesday}"/>
+<now-message key='Wednesday'	value="${Wednesday}"/>
+<now-message key='Thursday'		value="${Thursday}"/>
+<now-message key='Friday'		value="${Friday}"/>
+<now-message key='Saturday'		value="${Saturday}"/>
+
+<!-- Month translations -->
+<now-message key='Jan'			value="${Jan}"/>
+<now-message key='Feb'			value="${Feb}"/>
+<now-message key='Mar'			value="${Mar}"/>
+<now-message key='Apr'			value="${Apr}"/>
+<now-message key='May'			value="${May}"/>
+<now-message key='Jun'			value="${Jun}"/>
+<now-message key='Jul'			value="${Jul}"/>
+<now-message key='Aug'			value="${Aug}"/>
+<now-message key='Sep'			value="${Sep}"/>
+<now-message key='Oct'			value="${Oct}"/>
+<now-message key='Nov'			value="${Nov}"/>
+<now-message key='Dec'			value="${Dec}"/>
+]]></template>
+    </sp_widget>
+</record_update>

@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?><record_update table="sys_package_dependency_m2m">
+    <sys_package_dependency_m2m action="INSERT_OR_UPDATE">
+        <dependency display_value="Data Lookup and Record Matching Support" source="com.glide.data_lookup">f1509d26db0212008717f11ebf9619cb</dependency>
+        <min_version>1.0.6</min_version>
+        <sys_created_by>huw.nolan</sys_created_by>
+        <sys_created_on>2022-08-16 10:31:27</sys_created_on>
+        <sys_id>9265d3da1b9d9910dddba7562a4bcbac</sys_id>
+        <sys_mod_count>0</sys_mod_count>
+        <sys_package display_value="TechCenter Blueprint" source="x_mukl_tcb">0bb02868879dd110c8e455b73cbb35c0</sys_package>
+        <sys_updated_by>huw.nolan</sys_updated_by>
+        <sys_updated_on>2022-08-16 10:31:27</sys_updated_on>
+    </sys_package_dependency_m2m>
+</record_update>

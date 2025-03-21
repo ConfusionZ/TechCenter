@@ -1,0 +1,102 @@
+<?xml version="1.0" encoding="UTF-8"?><record_update table="sp_ng_template">
+    <sp_ng_template action="INSERT_OR_UPDATE">
+        <id>tcbt[walkUpCarouselList]</id>
+        <sp_widget display_value="TCBT Walk-up Queue On Site">a58d4bed1bbe1910dddba7562a4bcbe4</sp_widget>
+        <sys_class_name>sp_ng_template</sys_class_name>
+        <sys_created_by>huw.nolan</sys_created_by>
+        <sys_created_on>2022-10-27 15:31:35</sys_created_on>
+        <sys_customer_update>false</sys_customer_update>
+        <sys_id>0d9c8b6d1bbe1910dddba7562a4bcbe5</sys_id>
+        <sys_mod_count>2</sys_mod_count>
+        <sys_name>tcbt[walkUpCarouselList]</sys_name>
+        <sys_package display_value="TechCenter Blueprint" source="x_mukl_tcb">0bb02868879dd110c8e455b73cbb35c0</sys_package>
+        <sys_policy/>
+        <sys_replace_on_upgrade>false</sys_replace_on_upgrade>
+        <sys_scope display_value="TechCenter Blueprint">0bb02868879dd110c8e455b73cbb35c0</sys_scope>
+        <sys_update_name>sp_ng_template_0d9c8b6d1bbe1910dddba7562a4bcbe5</sys_update_name>
+        <sys_updated_by>huw.nolan</sys_updated_by>
+        <sys_updated_on>2022-10-27 15:37:44</sys_updated_on>
+        <template><![CDATA[<region ng-attr-aria-labelledby="{{ariaLabel}}" ng-attr-aria-describedby="{{ariaDescribedBy}}">
+  <div class="table-header left-side">
+    <h2 ng-attr-id="{{ariaLabel}}" class="h4">{{headerLeft}}
+      <span class="label-italic">{{totalInQueue}}</span>
+    </h2>
+    <h2 ng-if="listOptions.showTechnician === '1' && !listOptions.showKiosk && type === 'serving'" class="h4 header-right">
+      {{agentHeading}}
+    </h2>
+    <h2 ng-if="listOptions.showKiosk && listOptions.showTechinican != '1' && type === 'serving'" class="h4 header-right">
+      {{kioskHeading}}
+    </h2>
+    <h2 ng-if="type === 'waiting' && listOptions.timeOptions" class="h4 header-right">
+      {{headerRight}}
+    </h2>
+  </div> <!-- /.table-header -->
+
+  <div ng-attr-id="{{ariaDescribedBy}}">
+    <uib-carousel class="carousel-full" no-pause="true" normalize-carousel>
+      <uib-slide ng-repeat="slide in carouselList" class="carousel-slide" active="slide.active">
+        <div class="list-container" role="list">
+          <div
+               ng-class="{'serving-row': type === 'serving', 'waiting-row' : type !== 'serving'}"
+               class="table-row"
+               ng-repeat="item in slide"
+               role="listitem">
+            <!-- Display left side of the row -->
+            <div ng-if="item.name" class="user no-wrap">
+              <span ng-if="type === 'waiting'">{{item.index}}.&nbsp;</span>
+              {{item.name}}
+            </div>
+
+            <div ng-if="!item.name" class="user no-wrap">
+              <em>${Unknown}</em>
+            </div>
+
+            <!-- Display right side of the row -->
+
+            <!-- Display currently served case -->
+            <div ng-if="type ==='serving'" class="technician row-right">
+              <span class="icon-it m-r-sm" ng-if="item.contactType === 'remote'" ></span>
+              <div ng-if="item.assignedTo.name && listOptions.showTechnician === '1' && !listOptions.showKiosk">
+                <span class="p no-wrap">
+                  {{item.assignedTo.name}}
+                </span>
+                &nbsp;
+                <span ng-if="listOptions.enableAvatars === '1'">
+                  <sn-avatar primary="item.assignedTo.sysId"></sn-avatar>
+                </span>
+              </div>
+               <div ng-if="item.assignedKiosk.name && listOptions.showKiosk">
+                <span class="p no-wrap">
+                  {{item.assignedKiosk.name}}
+                </span>
+              </div>
+            </div>
+
+            <!-- Display currently waiting case -->
+            <div ng-if="type === 'waiting'"
+                  class="time-waited row-right p no-wrap">
+              <span ng-if="!item.isAppointment && listOptions.timeOptions">
+                {{item.timeWaited}}
+              </span>
+              <div ng-if="item.isAppointment" class="appointment-time">
+                <div class="content">
+                  <div class="waiting-icons">
+                    <span ng-if="item.contactType === 'remote'" class="icon-it"></span>
+                    <span class="icon-calendar"></span>
+                  </div>
+                  <span>
+                    {{item.apptmntTime}}
+                  </span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <!--- /.list-container -->
+      </uib-slide>
+    </uib-carousel>
+  </div>
+</region>
+]]></template>
+    </sp_ng_template>
+</record_update>

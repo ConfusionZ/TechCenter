@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?><record_update table="sp_js_include">
+    <sp_js_include action="INSERT_OR_UPDATE">
+        <display_name>decorator-onlineScheduleMessage</display_name>
+        <source>local</source>
+        <sys_class_name>sp_js_include</sys_class_name>
+        <sys_created_by>tuadmin_ws</sys_created_by>
+        <sys_created_on>2022-08-22 12:41:37</sys_created_on>
+        <sys_customer_update>false</sys_customer_update>
+        <sys_id>8d8c6ed097255150f5c99924a253afaa</sys_id>
+        <sys_mod_count>2</sys_mod_count>
+        <sys_name>decorator-onlineScheduleMessage</sys_name>
+        <sys_package display_value="TechCenter Blueprint" source="x_mukl_tcb">0bb02868879dd110c8e455b73cbb35c0</sys_package>
+        <sys_policy/>
+        <sys_replace_on_upgrade>false</sys_replace_on_upgrade>
+        <sys_scope display_value="TechCenter Blueprint">0bb02868879dd110c8e455b73cbb35c0</sys_scope>
+        <sys_ui_script display_value="x_mukl_tcb.walkupDecorators">2f0de61497255150f5c99924a253af39</sys_ui_script>
+        <sys_update_name>sp_js_include_8d8c6ed097255150f5c99924a253afaa</sys_update_name>
+        <sys_updated_by>tuadmin_ws</sys_updated_by>
+        <sys_updated_on>2022-08-22 12:43:14</sys_updated_on>
+        <url/>
+    </sp_js_include>
+</record_update>

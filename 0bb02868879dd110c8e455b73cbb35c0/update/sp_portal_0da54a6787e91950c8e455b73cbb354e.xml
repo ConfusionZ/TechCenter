@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="UTF-8"?><record_update table="sp_portal">
+    <sp_portal action="INSERT_OR_UPDATE">
+        <css_variables/>
+        <default>false</default>
+        <enable_ais>false</enable_ais>
+        <enable_favorites>false</enable_favorites>
+        <hide_portal_name>false</hide_portal_name>
+        <homepage display_value="walkup_home">c2963025231203004f93121727bf6509</homepage>
+        <icon/>
+        <kb_knowledge_base/>
+        <kb_knowledge_page/>
+        <login_page/>
+        <logo/>
+        <notfound_page/>
+        <quick_start_config/>
+        <sc_catalog/>
+        <sc_catalog_page/>
+        <sc_category_page/>
+        <search_application/>
+        <search_results_configuration/>
+        <sp_chat_queue/>
+        <sp_rectangle_menu/>
+        <sqanda_knowledge_base/>
+        <sys_class_name>sp_portal</sys_class_name>
+        <sys_created_by>tuadmin_ws</sys_created_by>
+        <sys_created_on>2022-09-01 12:11:18</sys_created_on>
+        <sys_customer_update>false</sys_customer_update>
+        <sys_id>0da54a6787e91950c8e455b73cbb354e</sys_id>
+        <sys_mod_count>2</sys_mod_count>
+        <sys_name>TechCenter</sys_name>
+        <sys_package display_value="TechCenter Blueprint" source="x_mukl_tcb">0bb02868879dd110c8e455b73cbb35c0</sys_package>
+        <sys_policy/>
+        <sys_replace_on_upgrade>false</sys_replace_on_upgrade>
+        <sys_scope display_value="TechCenter Blueprint">0bb02868879dd110c8e455b73cbb35c0</sys_scope>
+        <sys_update_name>sp_portal_0da54a6787e91950c8e455b73cbb354e</sys_update_name>
+        <sys_updated_by>tuadmin_ws</sys_updated_by>
+        <sys_updated_on>2022-09-05 14:33:10</sys_updated_on>
+        <theme display_value="Walk-up Theme">9a9abc25231203004f93121727bf654c</theme>
+        <title>TechCenter</title>
+        <ts_index_group/>
+        <url_suffix>tcb_walkup</url_suffix>
+        <x_mono2_wow_config/>
+        <x_mono2_wow_contact_info/>
+        <x_mono2_wow_copyright_notice/>
+        <x_mono2_wow_external_chat_url/>
+        <x_mono2_wow_footer_menu/>
+        <x_mono2_wow_incident_cat_item/>
+        <x_mono2_wow_news_kb/>
+        <x_mono2_wow_searchbar_hidden_mode>false</x_mono2_wow_searchbar_hidden_mode>
+    </sp_portal>
+    <sys_translated_text action="delete_multiple" query="documentkey=0da54a6787e91950c8e455b73cbb354e"/>
+</record_update>

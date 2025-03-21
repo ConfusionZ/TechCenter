@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="UTF-8"?><record_update table="sp_ng_template">
+    <sp_ng_template action="INSERT_OR_UPDATE">
+        <id>tcbs[promptConfirmationModal]</id>
+        <sp_widget display_value="TCBS Online check-in experience">44522ca8879dd110c8e455b73cbb35f9</sp_widget>
+        <sys_class_name>sp_ng_template</sys_class_name>
+        <sys_created_by>huw.nolan</sys_created_by>
+        <sys_created_on>2022-08-10 11:23:18</sys_created_on>
+        <sys_customer_update>false</sys_customer_update>
+        <sys_id>97b7e0ec879dd110c8e455b73cbb3597</sys_id>
+        <sys_mod_count>4</sys_mod_count>
+        <sys_name>tcbs[promptConfirmationModal]</sys_name>
+        <sys_package display_value="TechCenter Blueprint" source="x_mukl_tcb">0bb02868879dd110c8e455b73cbb35c0</sys_package>
+        <sys_policy/>
+        <sys_replace_on_upgrade>false</sys_replace_on_upgrade>
+        <sys_scope display_value="TechCenter Blueprint">0bb02868879dd110c8e455b73cbb35c0</sys_scope>
+        <sys_update_name>sp_ng_template_97b7e0ec879dd110c8e455b73cbb3597</sys_update_name>
+        <sys_updated_by>huw.nolan</sys_updated_by>
+        <sys_updated_on>2022-10-26 14:32:20</sys_updated_on>
+        <template><![CDATA[<div id="confirmation-modal">
+  <div class="content">
+    <h1 ng-if="headerMessage" class="h4 description">
+      <b>{{headerMessage}}</b>
+    </h1>
+    <h2 class="h4 description">
+      {{modalMessage}}
+    </h2>
+    <div class="modal-footer">
+      <div class="button-group">
+        <button type="button" ng-click="confirmChange()" class="btn btn-danger desktop">
+          {{agreeBtn}}
+        </button>
+        <button type="button" ng-click="dismissModal()" class="btn btn-default desktop">
+          {{cancelBtn}}
+        </button>
+      </div>
+    </div>
+  </div>
+</div>]]></template>
+    </sp_ng_template>
+</record_update>

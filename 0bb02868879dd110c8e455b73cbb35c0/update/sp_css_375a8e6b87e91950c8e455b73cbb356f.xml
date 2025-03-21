@@ -1,0 +1,138 @@
+<?xml version="1.0" encoding="UTF-8"?><record_update table="sp_css">
+    <sp_css action="INSERT_OR_UPDATE">
+        <css>:root {&#13;
+  --logo-height: 20rem; &#13;
+  --bg-banner-img: url(https://images.unsplash.com/photo-1516321318423-f06f85e504b3);&#13;
+  //--bg-banner-img: url(https://images.unsplash.com/photo-1519389950473-47ba0277781c);&#13;
+  --primary-btn-color: #0000ff;&#13;
+  --primary-btn-txt-color: #ffffff;&#13;
+}&#13;
+&#13;
+/*Custom styles specifically for Checkin- &amp; Queue screens */&#13;
+main[data-page-id="661629e31b251d50dddba7562a4bcb59"].body {&#13;
+  padding:0!important; &#13;
+}&#13;
+&#13;
+.tcbContainer {&#13;
+  background-color: #fff;&#13;
+  background-image: linear-gradient( to bottom, transparent, #fff 40%), var(--bg-banner-img);&#13;
+  background-repeat: no-repeat;&#13;
+  background-size: contain!important; &#13;
+  background-position:top center!important;&#13;
+}&#13;
+&#13;
+.tcbContainer .container  {&#13;
+  padding-left:0;&#13;
+  padding-right:0;&#13;
+}&#13;
+&#13;
+.tcbContainer #form-page-header-wrapper {&#13;
+  margin-top: 0!important; &#13;
+  padding: 3rem 0;&#13;
+}&#13;
+&#13;
+.tcbContainer img.wu-logo {&#13;
+  max-height: var(--logo-height); &#13;
+  display: block;&#13;
+  margin: auto;&#13;
+  max-width: min-content;&#13;
+  padding: 2rem 0 0 0;&#13;
+}&#13;
+&#13;
+.tcbContainer .checkin-container {&#13;
+  &#13;
+  max-height:100vh;&#13;
+  padding:0 1rem;&#13;
+  &#13;
+}&#13;
+&#13;
+.tcbContainer .queue-name {&#13;
+  display:flex;&#13;
+&#13;
+}&#13;
+&#13;
+.tcbContainer .queue-name .queue-text {&#13;
+  margin:0;&#13;
+  padding:1rem;&#13;
+  background: var(--primary-btn-color);&#13;
+  color: var(--primary-btn-txt-color);&#13;
+  margin-left: -1rem;&#13;
+  font-size:1.8rem;&#13;
+}&#13;
+&#13;
+.tcbContainer .check-in-submit .btn-primary {&#13;
+  color: var(--primary-btn-txt-color);&#13;
+  background-color: var(--primary-btn-color);&#13;
+  border-color: var(--primary-btn-color);&#13;
+}&#13;
+&#13;
+.tcbContainer .check-in-submit .btn-primary[disabled] {&#13;
+  color: #333;&#13;
+  background-color: #fff;&#13;
+  border-color: #939393;&#13;
+}&#13;
+&#13;
+.h1.position-number.text-primary {&#13;
+  color: var(--primary-btn-color)!important;&#13;
+}&#13;
+&#13;
+&#13;
+/* Queue Screen CSS */&#13;
+&#13;
+.tcbContainerQueue .queue-header-row {&#13;
+  display:flex;&#13;
+  flex-direction:row;&#13;
+  align-items:center;&#13;
+  justify-content: space-between;&#13;
+  flex-basis: 0;&#13;
+  flex-grow:1;&#13;
+}&#13;
+&#13;
+.tcbContainerQueue .queue-header-row .logo img {&#13;
+  --logo-height: 30rem;&#13;
+  height: var(--logo-height);&#13;
+  max-height: var(--logo-height);&#13;
+  padding: 2.5rem 0;&#13;
+  flex-grow:1;&#13;
+  flex-basis:0;&#13;
+}&#13;
+&#13;
+.tcbContainerQueue .masthead-content-wrapper {&#13;
+ 	margin-bottom:5rem; &#13;
+}&#13;
+&#13;
+.tcbContainerQueue .masthead-content-wrapper h1 {&#13;
+ 	font-size: 7rem!important;&#13;
+}&#13;
+&#13;
+.tcbContainerQueue .queue-header-row .walkup-callout.location,&#13;
+.tcbContainerQueue .queue-header-row .walkup-callout.date-time {&#13;
+  float:none;&#13;
+  margin:0;&#13;
+  padding:0 5rem;&#13;
+  flex-grow:1;&#13;
+  flex-basis:0;&#13;
+}&#13;
+&#13;
+.tcbContainerQueue .walkup-queue-page-wrapper {&#13;
+  background-image: linear-gradient(to bottom, transparent 20%, rgba(0,0,0,0.4) 30%, #000 48%), var(--bg-banner-img)!important;&#13;
+  background-position: center center!important;&#13;
+  background-size:cover!important;&#13;
+}</css>
+        <name>tcbWalkupVariables</name>
+        <sys_class_name>sp_css</sys_class_name>
+        <sys_created_by>tuadmin_ws</sys_created_by>
+        <sys_created_on>2022-09-01 12:32:06</sys_created_on>
+        <sys_customer_update>false</sys_customer_update>
+        <sys_id>375a8e6b87e91950c8e455b73cbb356f</sys_id>
+        <sys_mod_count>112</sys_mod_count>
+        <sys_name>tcbWalkupVariables</sys_name>
+        <sys_package display_value="TechCenter Blueprint" source="x_mukl_tcb">0bb02868879dd110c8e455b73cbb35c0</sys_package>
+        <sys_policy/>
+        <sys_replace_on_upgrade>false</sys_replace_on_upgrade>
+        <sys_scope display_value="TechCenter Blueprint">0bb02868879dd110c8e455b73cbb35c0</sys_scope>
+        <sys_update_name>sp_css_375a8e6b87e91950c8e455b73cbb356f</sys_update_name>
+        <sys_updated_by>tuadmin_ws</sys_updated_by>
+        <sys_updated_on>2022-09-07 14:55:11</sys_updated_on>
+    </sp_css>
+</record_update>
