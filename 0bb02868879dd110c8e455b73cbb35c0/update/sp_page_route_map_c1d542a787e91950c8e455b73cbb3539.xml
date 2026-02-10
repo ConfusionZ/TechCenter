@@ -3,19 +3,18 @@
         <active>true</active>
         <order>10</order>
         <portals>0da54a6787e91950c8e455b73cbb354e,36d430e1231203004f93121727bf65c8</portals>
+        <roles/>
         <route_from_page display_value="walkup_check_in">d2467ce1231203004f93121727bf6546</route_from_page>
         <route_to_page display_value="tcb_walkup_check_in">661629e31b251d50dddba7562a4bcb59</route_to_page>
         <short_description>TCB Walkup - Checkin</short_description>
         <sys_class_name>sp_page_route_map</sys_class_name>
         <sys_created_by>tuadmin_ws</sys_created_by>
         <sys_created_on>2022-09-01 12:12:22</sys_created_on>
-        <sys_customer_update>false</sys_customer_update>
         <sys_id>c1d542a787e91950c8e455b73cbb3539</sys_id>
         <sys_mod_count>1</sys_mod_count>
         <sys_name>d2467ce1231203004f93121727bf6546</sys_name>
         <sys_package display_value="TechCenter Blueprint" source="x_mukl_tcb">0bb02868879dd110c8e455b73cbb35c0</sys_package>
         <sys_policy/>
-        <sys_replace_on_upgrade>false</sys_replace_on_upgrade>
         <sys_scope display_value="TechCenter Blueprint">0bb02868879dd110c8e455b73cbb35c0</sys_scope>
         <sys_update_name>sp_page_route_map_c1d542a787e91950c8e455b73cbb3539</sys_update_name>
         <sys_updated_by>tuadmin_ws</sys_updated_by>

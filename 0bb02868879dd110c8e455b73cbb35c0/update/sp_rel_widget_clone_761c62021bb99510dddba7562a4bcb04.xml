@@ -2375,13 +2375,11 @@ hr {
         <sys_class_name>sp_rel_widget_clone</sys_class_name>
         <sys_created_by>tuadmin_ws</sys_created_by>
         <sys_created_on>2022-09-09 09:23:54</sys_created_on>
-        <sys_customer_update>false</sys_customer_update>
         <sys_id>761c62021bb99510dddba7562a4bcb04</sys_id>
         <sys_mod_count>0</sys_mod_count>
         <sys_name>f61cae8e1b799510dddba7562a4bcbeb</sys_name>
         <sys_package display_value="TechCenter Blueprint" source="x_mukl_tcb">0bb02868879dd110c8e455b73cbb35c0</sys_package>
         <sys_policy/>
-        <sys_replace_on_upgrade>false</sys_replace_on_upgrade>
         <sys_scope display_value="TechCenter Blueprint">0bb02868879dd110c8e455b73cbb35c0</sys_scope>
         <sys_update_name>sp_rel_widget_clone_761c62021bb99510dddba7562a4bcb04</sys_update_name>
         <sys_updated_by>tuadmin_ws</sys_updated_by>

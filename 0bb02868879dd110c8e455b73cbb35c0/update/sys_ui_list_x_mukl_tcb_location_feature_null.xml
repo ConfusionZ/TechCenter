@@ -118,7 +118,6 @@
             <sys_class_name>sys_ui_list</sys_class_name>
             <sys_created_by>huw.nolan</sys_created_by>
             <sys_created_on>2022-08-16 12:42:56</sys_created_on>
-            <sys_customer_update>false</sys_customer_update>
             <sys_domain>global</sys_domain>
             <sys_domain_path>/</sys_domain_path>
             <sys_id>5883b3561b11d910dddba7562a4bcbe8</sys_id>
@@ -126,7 +125,6 @@
             <sys_name>x_mukl_tcb_location_feature</sys_name>
             <sys_package display_value="TechCenter Blueprint" source="x_mukl_tcb">0bb02868879dd110c8e455b73cbb35c0</sys_package>
             <sys_policy/>
-            <sys_replace_on_upgrade>false</sys_replace_on_upgrade>
             <sys_scope display_value="TechCenter Blueprint">0bb02868879dd110c8e455b73cbb35c0</sys_scope>
             <sys_update_name>sys_ui_list_x_mukl_tcb_location_feature_null</sys_update_name>
             <sys_updated_by>huw.nolan</sys_updated_by>

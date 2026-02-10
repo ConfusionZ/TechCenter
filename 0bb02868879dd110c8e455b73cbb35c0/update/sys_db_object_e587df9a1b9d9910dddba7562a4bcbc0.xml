@@ -9,7 +9,8 @@
         <create_access>true</create_access>
         <create_access_controls>false</create_access_controls>
         <delete_access>false</delete_access>
-        <extension_model/>
+        <filter_extension/>
+        <is_df_table>false</is_df_table>
         <is_extendable>false</is_extendable>
         <label>Tcb M2m Location Feature</label>
         <live_feed_enabled>false</live_feed_enabled>
@@ -19,18 +20,14 @@
         <read_access>true</read_access>
         <scriptable_table>false</scriptable_table>
         <super_class/>
-        <sys_class_code/>
         <sys_class_name>sys_db_object</sys_class_name>
-        <sys_class_path/>
         <sys_created_by>huw.nolan</sys_created_by>
         <sys_created_on>2022-08-16 10:40:41</sys_created_on>
-        <sys_customer_update>false</sys_customer_update>
         <sys_id>e587df9a1b9d9910dddba7562a4bcbc0</sys_id>
         <sys_mod_count>0</sys_mod_count>
         <sys_name>Tcb M2m Location Feature</sys_name>
         <sys_package display_value="TechCenter Blueprint" source="x_mukl_tcb">0bb02868879dd110c8e455b73cbb35c0</sys_package>
         <sys_policy/>
-        <sys_replace_on_upgrade>false</sys_replace_on_upgrade>
         <sys_scope display_value="TechCenter Blueprint">0bb02868879dd110c8e455b73cbb35c0</sys_scope>
         <sys_update_name>sys_db_object_e587df9a1b9d9910dddba7562a4bcbc0</sys_update_name>
         <sys_updated_by>huw.nolan</sys_updated_by>

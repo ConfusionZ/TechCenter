@@ -4,22 +4,20 @@
         <can_delegate>true</can_delegate>
         <description>Can view the TechCenter tables</description>
         <elevated_privilege>false</elevated_privilege>
+        <federated_id>lVCbQSKDZHpOnhEoAeArkTUR2eSCyxQBCbwb884KnVQ=</federated_id>
         <grantable>true</grantable>
         <includes_roles/>
         <name>x_mukl_tcb.user</name>
-        <requires_subscription>-1</requires_subscription>
         <scoped_admin>false</scoped_admin>
         <suffix>user</suffix>
         <sys_class_name>sys_user_role</sys_class_name>
         <sys_created_by>huw.nolan</sys_created_by>
         <sys_created_on>2022-08-16 10:28:37</sys_created_on>
-        <sys_customer_update>false</sys_customer_update>
         <sys_id>97b49bd61b9d9910dddba7562a4bcb1f</sys_id>
         <sys_mod_count>0</sys_mod_count>
         <sys_name>x_mukl_tcb.user</sys_name>
         <sys_package display_value="TechCenter Blueprint" source="x_mukl_tcb">0bb02868879dd110c8e455b73cbb35c0</sys_package>
         <sys_policy/>
-        <sys_replace_on_upgrade>false</sys_replace_on_upgrade>
         <sys_scope display_value="TechCenter Blueprint">0bb02868879dd110c8e455b73cbb35c0</sys_scope>
         <sys_update_name>sys_user_role_97b49bd61b9d9910dddba7562a4bcb1f</sys_update_name>
         <sys_updated_by>huw.nolan</sys_updated_by>

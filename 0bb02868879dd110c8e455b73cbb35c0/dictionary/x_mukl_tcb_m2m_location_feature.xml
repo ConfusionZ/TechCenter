@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?><database>
+    <element db_object_id="e587df9a1b9d9910dddba7562a4bcbc0" label="Tcb M2m Location Feature" max_length="40" name="x_mukl_tcb_m2m_location_feature" type="collection">
+        <element attributes="edge_encryption_enabled=true,encode_utf8=false" label="Location features" max_length="32" name="location_features" reference="x_mukl_tcb_location_feature" type="reference"/>
+        <element attributes="edge_encryption_enabled=true" label="Order" max_length="40" name="order" type="integer"/>
+        <element attributes="edge_encryption_enabled=true,encode_utf8=false" label="Walk-up Location Queue" max_length="32" name="walk_up_location_queue" reference="wu_location_queue" type="reference"/>
+        <index name="index">
+            <element name="location_features"/>
+        </index>
+        <index name="index2">
+            <element name="walk_up_location_queue"/>
+        </index>
+    </element>
+</database>

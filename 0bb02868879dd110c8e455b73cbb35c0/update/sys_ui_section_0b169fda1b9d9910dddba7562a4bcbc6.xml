@@ -134,7 +134,6 @@
             <sys_class_name>sys_ui_section</sys_class_name>
             <sys_created_by>huw.nolan</sys_created_by>
             <sys_created_on>2022-08-16 10:34:30</sys_created_on>
-            <sys_customer_update>false</sys_customer_update>
             <sys_domain>global</sys_domain>
             <sys_domain_path>/</sys_domain_path>
             <sys_id>0b169fda1b9d9910dddba7562a4bcbc6</sys_id>
@@ -143,7 +142,6 @@
             <sys_overrides/>
             <sys_package display_value="TechCenter Blueprint" source="x_mukl_tcb">0bb02868879dd110c8e455b73cbb35c0</sys_package>
             <sys_policy/>
-            <sys_replace_on_upgrade>false</sys_replace_on_upgrade>
             <sys_scope display_value="TechCenter Blueprint">0bb02868879dd110c8e455b73cbb35c0</sys_scope>
             <sys_update_name>sys_ui_section_0b169fda1b9d9910dddba7562a4bcbc6</sys_update_name>
             <sys_updated_by>huw.nolan</sys_updated_by>

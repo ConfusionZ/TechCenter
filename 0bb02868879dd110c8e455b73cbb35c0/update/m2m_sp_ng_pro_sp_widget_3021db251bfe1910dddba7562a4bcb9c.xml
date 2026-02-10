@@ -5,13 +5,11 @@
         <sys_class_name>m2m_sp_ng_pro_sp_widget</sys_class_name>
         <sys_created_by>huw.nolan</sys_created_by>
         <sys_created_on>2022-10-27 15:51:31</sys_created_on>
-        <sys_customer_update>false</sys_customer_update>
         <sys_id>3021db251bfe1910dddba7562a4bcb9c</sys_id>
         <sys_mod_count>0</sys_mod_count>
         <sys_name>onlineScheduleMessage.Copy of TCBS Online check-in experience</sys_name>
         <sys_package display_value="TechCenter Blueprint" source="x_mukl_tcb">0bb02868879dd110c8e455b73cbb35c0</sys_package>
         <sys_policy/>
-        <sys_replace_on_upgrade>false</sys_replace_on_upgrade>
         <sys_scope display_value="TechCenter Blueprint">0bb02868879dd110c8e455b73cbb35c0</sys_scope>
         <sys_update_name>m2m_sp_ng_pro_sp_widget_3021db251bfe1910dddba7562a4bcb9c</sys_update_name>
         <sys_updated_by>huw.nolan</sys_updated_by>

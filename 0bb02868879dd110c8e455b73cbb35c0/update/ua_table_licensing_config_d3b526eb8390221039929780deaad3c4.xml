@@ -12,15 +12,13 @@
         <sys_class_name>ua_table_licensing_config</sys_class_name>
         <sys_created_by>huw.nolan</sys_created_by>
         <sys_created_on>2022-08-16 10:40:42</sys_created_on>
-        <sys_customer_update>false</sys_customer_update>
-        <sys_id>f987935e1b9d9910dddba7562a4bcbf0</sys_id>
+        <sys_id>d3b526eb8390221039929780deaad3c4</sys_id>
         <sys_mod_count>0</sys_mod_count>
         <sys_name>x_mukl_tcb_m2m_location_feature</sys_name>
         <sys_package display_value="TechCenter Blueprint" source="x_mukl_tcb">0bb02868879dd110c8e455b73cbb35c0</sys_package>
         <sys_policy/>
-        <sys_replace_on_upgrade>false</sys_replace_on_upgrade>
         <sys_scope display_value="TechCenter Blueprint">0bb02868879dd110c8e455b73cbb35c0</sys_scope>
-        <sys_update_name>ua_table_licensing_config_f987935e1b9d9910dddba7562a4bcbf0</sys_update_name>
+        <sys_update_name>ua_table_licensing_config_d3b526eb8390221039929780deaad3c4</sys_update_name>
         <sys_updated_by>huw.nolan</sys_updated_by>
         <sys_updated_on>2022-08-16 10:40:42</sys_updated_on>
     </ua_table_licensing_config>

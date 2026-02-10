@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="UTF-8"?><database>
+    <element db_object_id="a2836eaf8350221039929780deaad348" extends="task" label="Walk-up Appointment" max_length="40" name="wu_appointment" text_index="true" type="collection">
+        <element label="TechCenter data" max_length="100" name="x_mukl_tcb_data" type="string"/>
+    </element>
+</database>

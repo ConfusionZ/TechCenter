@@ -8,18 +8,17 @@
         <container_class_name/>
         <name>TechCenter Walk-up check-in - Container 1</name>
         <order>1</order>
+        <semantic_tag/>
         <sp_page display_value="tcb_walkup_online_checkin">1623a4e8879dd110c8e455b73cbb35d5</sp_page>
         <subheader>false</subheader>
         <sys_class_name>sp_container</sys_class_name>
         <sys_created_by>huw.nolan</sys_created_by>
         <sys_created_on>2022-08-10 11:03:17</sys_created_on>
-        <sys_customer_update>false</sys_customer_update>
         <sys_id>9623a4e8879dd110c8e455b73cbb35d8</sys_id>
         <sys_mod_count>1</sys_mod_count>
         <sys_name>TechCenter Walk-up check-in - Container 1</sys_name>
         <sys_package display_value="TechCenter Blueprint" source="x_mukl_tcb">0bb02868879dd110c8e455b73cbb35c0</sys_package>
         <sys_policy/>
-        <sys_replace_on_upgrade>false</sys_replace_on_upgrade>
         <sys_scope display_value="TechCenter Blueprint">0bb02868879dd110c8e455b73cbb35c0</sys_scope>
         <sys_update_name>sp_container_9623a4e8879dd110c8e455b73cbb35d8</sys_update_name>
         <sys_updated_by>huw.nolan</sys_updated_by>

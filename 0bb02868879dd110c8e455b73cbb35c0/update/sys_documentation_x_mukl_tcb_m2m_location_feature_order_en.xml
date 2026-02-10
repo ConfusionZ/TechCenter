@@ -11,13 +11,10 @@
             <sys_class_name>sys_documentation</sys_class_name>
             <sys_created_by>huw.nolan</sys_created_by>
             <sys_created_on>2022-08-16 12:52:17</sys_created_on>
-            <sys_customer_update>false</sys_customer_update>
-            <sys_id>95a537d61b11d910dddba7562a4bcbda</sys_id>
             <sys_mod_count>0</sys_mod_count>
             <sys_name>Order</sys_name>
             <sys_package display_value="TechCenter Blueprint" source="x_mukl_tcb">0bb02868879dd110c8e455b73cbb35c0</sys_package>
             <sys_policy/>
-            <sys_replace_on_upgrade>false</sys_replace_on_upgrade>
             <sys_scope display_value="TechCenter Blueprint">0bb02868879dd110c8e455b73cbb35c0</sys_scope>
             <sys_update_name>sys_documentation_x_mukl_tcb_m2m_location_feature_order_en</sys_update_name>
             <sys_updated_by>huw.nolan</sys_updated_by>

@@ -68,13 +68,11 @@ END:VCALENDAR
         <sys_class_name>sysevent_email_template</sys_class_name>
         <sys_created_by>huw.nolan</sys_created_by>
         <sys_created_on>2022-08-31 12:48:40</sys_created_on>
-        <sys_customer_update>false</sys_customer_update>
         <sys_id>e2a481df97ed9950f5c99924a253af96</sys_id>
         <sys_mod_count>3</sys_mod_count>
         <sys_name>tcb.appointment.invite</sys_name>
         <sys_package display_value="TechCenter Blueprint" source="x_mukl_tcb">0bb02868879dd110c8e455b73cbb35c0</sys_package>
         <sys_policy/>
-        <sys_replace_on_upgrade>false</sys_replace_on_upgrade>
         <sys_scope display_value="TechCenter Blueprint">0bb02868879dd110c8e455b73cbb35c0</sys_scope>
         <sys_update_name>sysevent_email_template_e2a481df97ed9950f5c99924a253af96</sys_update_name>
         <sys_updated_by>huw.nolan</sys_updated_by>

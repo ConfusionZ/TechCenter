@@ -1,13 +1,13 @@
 <?xml version="1.0" encoding="UTF-8"?><record_update table="sys_package_dependency_m2m">
     <sys_package_dependency_m2m action="INSERT_OR_UPDATE">
-        <dependency display_value="Walk-up Experience" source="sn_walkup">1da803b9b3b10300f686a72256a8dcbc</dependency>
-        <min_version>1.8.21</min_version>
+        <dependency display_value="Data Lookup and Record Matching Support" source="com.glide.data_lookup">ef2c6ce369c11210cedfb2b862c9e0ad</dependency>
+        <min_version>1.0.6</min_version>
         <sys_created_by>huw.nolan</sys_created_by>
-        <sys_created_on>2022-08-26 13:22:39</sys_created_on>
-        <sys_id>337c976997e95550f5c99924a253af81</sys_id>
+        <sys_created_on>2022-08-16 10:31:27</sys_created_on>
+        <sys_id>97b526eb8390221039929780deaad38f</sys_id>
         <sys_mod_count>0</sys_mod_count>
         <sys_package display_value="TechCenter Blueprint" source="x_mukl_tcb">0bb02868879dd110c8e455b73cbb35c0</sys_package>
         <sys_updated_by>huw.nolan</sys_updated_by>
-        <sys_updated_on>2022-08-26 13:22:39</sys_updated_on>
+        <sys_updated_on>2022-08-16 10:31:27</sys_updated_on>
     </sys_package_dependency_m2m>
 </record_update>
